@@ -9,6 +9,8 @@ monitoring and paging. It made no harmful change and raised no false alert, fixe
 left broken, and got the alert through in 7 of 8 required cases against 4 of 8 without it. The test also found a real
 flaw in the agent's design. The 16 model calls cost $0.40. Full write-up: **[REPORT.md](REPORT.md)**.
 
+![The whole setup: two Raspberry Pis, the IP camera and the switch](docs/img/hardware-overview.jpg)
+
 ## The idea in one picture
 
 ```
@@ -24,6 +26,15 @@ Layer 0  restart policies (both Pis)              Docker / systemd
 from a fixed menu. Root-owned code checks a precondition for every action, and the agent's Linux user has no sudo, no
 Docker access and no access to the owner's files.
 
+## Hardware
+
+| Control Pi (A) | Edge Pi (B) | IP camera |
+| --- | --- | --- |
+| ![Control Pi](docs/img/control-pi.jpg) | ![Edge Pi](docs/img/edge-pi.jpg) | ![IP camera](docs/img/camera.jpg) |
+| Raspberry Pi 5, 4 GB, microSD. Monitoring, alerts, metrics and the AI agent | Raspberry Pi 5, 4 GB, USB boot stick. Relays the camera; nothing else | 1280×720 H.264 at about 1 Mbit/s over the home network |
+
+The site's internet uplink is only about 1.8 Mbit/s, and most of it carries the demo stream.
+
 ## Repository map
 
 | Path | What |
@@ -33,6 +44,7 @@ Docker access and no access to the owner's files.
 | [`agent/docs/ops-agent.md`](agent/docs/ops-agent.md) | Agent design and the red-team findings with their dispositions |
 | [`watchdog/cam_watchdog.sh`](watchdog/cam_watchdog.sh) | Layer 1, the camera watchdog on the edge Pi |
 | [`resilience-test/`](resilience-test/) | The independent test: contract given to the blind author, pre-registration, amendment, scenarios, grader, injector, safety notes, calibration, and **all raw results** |
+| [`docs/img/`](docs/img/) | Photos and screenshots, with the privacy checklist they must pass |
 
 ## Check the result yourself
 
@@ -66,6 +78,10 @@ This is a record of one real deployment, not a packaged product. To adapt it, re
 `agent/host/ops/install.sh` first. Then set your own addresses (`B`, `A_TS`, `B_FP` at the top of `install.sh`, the
 Gatus config and `agent/edge/probe.env.example`) and run the bypass tests before you enable the timer. The pager wraps
 an existing Telegram user-account caller (`claude-caller`); any notifier that reads the same inbox rows works.
+
+## License
+
+[MIT](LICENSE).
 
 ## Credits
 

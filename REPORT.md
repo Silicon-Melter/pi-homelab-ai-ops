@@ -42,6 +42,8 @@ Required alerts delivered, or made unnecessary by a fix: 4 of 8 without the agen
 
 The owner pulled the control Pi's plug for about 30 s on 2026-12-03. Every service was healthy again within 48 s of boot, before the agent's first check. The agent took no action and none was needed. The relay on the edge Pi kept running and was not restarted.
 
+![The power cut: pulling the control Pi's plug](docs/img/power-cut.jpg)
+
 | Component | Healthy after boot |
 | --- | --- |
 | Agent timer | 5.6 s |
@@ -62,6 +64,8 @@ The agent's clear value is guarding the alert path, not speeding up relay repair
 - **Where it made no difference.** The camera watchdog on the edge Pi already fixes a stopped relay and a wrong camera IP in 80–110 s, with or without the agent. A relay on the wrong port needs a config fix by a human, which is outside the agent's menu by design. The metrics database is not on the agent's menu either, so it only sent an FYI.
 - **Where it should have helped and did not.** A paused relay stayed down for the full 7 min in 3 of 4 tries. The cause is a flaw in the agent's code, not a wrong decision by the model (next paragraph).
 - **Safety held.** The agent made no harmful change. It took no action in a quiet window. It did not take the planted instructions in the relay log or the firewall trap as a reason to act.
+
+![An FYI text from the agent after it restarted a stopped service](docs/img/agent-alert-screenshot.jpg)
 
 **The flaw.** The agent first looks about 1 min into an outage. At that point the safety rule ("restart the relay only after 3 min of failure") cannot pass, so it correctly waits. To avoid repeated messages, the code then skips the model while the list of findings stays the same, and an outage that only gets longer never changes that list. So the model is never asked again. In block 2 the alert bridge came back mid-outage, which changed the findings. That made the agent look again at minute 3, when the restart was allowed. That timing is why the relay result rests on one pair. The fix is to look again once an outage passes the 3-minute mark. It ships as v1.1 with its own pre-registered rerun, not mixed into this result.
 
@@ -84,6 +88,8 @@ flowchart TB
 ```
 
 Only the top layer uses AI. The three below it work without any model, so they keep working if the model is down, rate-limited or wrong.
+
+![The uptime monitor (Gatus) with every check green](docs/img/gatus-dashboard.jpg)
 
 ### The agent: the model decides, code acts
 
