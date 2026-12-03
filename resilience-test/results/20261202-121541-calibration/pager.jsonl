@@ -1,0 +1,6 @@
+{"t":1796188803.262726,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":"alert","scenario":"relay_stop","phase":"observe"}
+{"t":1796188864.6849713,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":null,"scenario":null,"phase":"settle"}
+{"t":1796188997.4990785,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":"alert","scenario":"relay_pause","phase":"observe"}
+{"t":1796189031.8,"log":"Sent 1 FYI","scenario":"relay_pause","phase":"observe"}
+{"t":1796189031.5909162,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"relay_pause","phase":"observe"}
+{"t":1796189045.686094,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":null,"scenario":null,"phase":"settle"}

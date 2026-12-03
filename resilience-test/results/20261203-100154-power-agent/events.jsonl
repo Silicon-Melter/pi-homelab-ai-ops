@@ -1,0 +1,19 @@
+{"t": 1796266914.0898004, "ev": "run_start", "mode": "power", "arm": "agent", "seed": 20261201, "timer_was": "active", "commit": "8f9e1ed"}
+{"t": 1796266946.709419, "ev": "arm_set", "arm": "agent", "tick_wait_s": 0}
+{"t": 1796266949.9461355, "ev": "dropin", "installed": true, "dir": "/home/earth/.config/systemd/user/homelab-caller.service.d"}
+{"t": 1796266950.8939848, "ev": "power_pre", "relay_id": "f81ffe7c437d", "relay_started": "2026-12-02T12:21:41", "boot_id": "00000000-0000-0000-0000-000000000001", "enabled": "enabled,enabled,enabled,enabled", "linger": "yes", "restart_policies": "/host-gatus-1=unless-stopped,/host-alert-bridge-1=unless-stopped,/host-alive-1=unless-stopped,/host-victoriametrics-1=unless-stopped,/host-node-exporter-1=unless-stopped", "timer_was": "active", "inbox_events": 64, "inbox_fyi": 23}
+{"t": 1796267123.1676393, "ev": "power_resume_start", "boot_t": 1796267084, "off_t": 0, "resume_mono_s": 34.57, "ntp_synced": true, "ntp_wait_s": 5, "inbox_events_added": 0, "inbox_fyi_added": 0}
+{"t": 1796267123.3623252, "ev": "power_component_healthy", "component": "docker", "mono_s": 23.7, "timing": "exact"}
+{"t":1796267123.370697,"ev":"sampler_start","pid":2808}
+{"t": 1796267123.4245133, "ev": "power_component_healthy", "component": "tailscaled", "mono_s": 11.2, "timing": "exact"}
+{"t": 1796267123.483831, "ev": "power_component_healthy", "component": "ops_timer", "mono_s": 5.6, "timing": "exact"}
+{"t": 1796267123.5639126, "ev": "power_component_healthy", "component": "pager", "mono_s": 10.8, "timing": "exact"}
+{"t": 1796267124.4903896, "ev": "power_component_healthy", "component": "gatus", "mono_s": 21.3, "timing": "exact"}
+{"t": 1796267124.5638008, "ev": "power_component_healthy", "component": "vm", "mono_s": 21.3, "timing": "exact"}
+{"t": 1796267124.6480072, "ev": "power_component_healthy", "component": "alert_bridge", "mono_s": 21.3, "timing": "exact"}
+{"t": 1796267125.9404974, "ev": "power_component_healthy", "component": "ssh_b", "mono_s": 42.56, "timing": "observed"}
+{"t": 1796267130.6944404, "ev": "power_component_healthy", "component": "relay_from_a", "mono_s": 47.31, "timing": "observed"}
+{"t": 1796267734.9092247, "ev": "dropin", "installed": false}
+{"t": 1796267741.046389, "ev": "final_check", "healthy": true}
+{"t": 1796267741.494559, "ev": "run_end", "status": "ok", "wall_s": 791}
+{"t":1796267741.721705,"ev":"sampler_stop"}

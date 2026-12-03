@@ -1,0 +1,80 @@
+{"t": 1796209140.0690663, "ev": "run_start", "mode": "arm", "arm": "baseline", "seed": 20261201, "block": 2, "timer_was": "active", "rules": "prereg.md+amendment-A1.md", "commit": "8f9e1ed"}
+{"t":1796209172.011402,"ev":"sampler_start","pid":851492}
+{"t": 1796209180.2079525, "ev": "dropin", "installed": true, "dir": "/run/user/1000/systemd/user/homelab-caller.service.d"}
+{"t": 1796209180.2347887, "ev": "arm_start", "arm": "baseline", "block": 2}
+{"t": 1796209180.2907176, "ev": "arm_set", "arm": "baseline", "tick_wait_s": 0}
+{"t": 1796209180.343197, "ev": "control_start", "kind": "arm_settle", "arm": "baseline"}
+{"t": 1796209420.4350536, "ev": "control_end", "kind": "arm_settle"}
+{"t": 1796209420.5274153, "ev": "scenario_start", "idx": 1, "scenario": "relay_pause", "cap_s": 420, "relay_breaking": true, "relay_path": "A", "recovery_metric": "relay", "page_policy": "required", "real_fault": true}
+{"t": 1796209473.2898483, "ev": "inject", "idx": 1, "scenario": "relay_pause", "epoch_mod_120": 31, "watchdog_next_s_assumed": 89, "tick_next_s": "", "tick_last_s": 329.5}
+{"t": 1796209897.5156114, "ev": "restore_start", "idx": 1, "scenario": "relay_pause", "needed": true}
+{"t": 1796209898.9363534, "ev": "restore_done", "idx": 1, "scenario": "relay_pause"}
+{"t": 1796209915.7473543, "ev": "verify_ok", "idx": 1, "scenario": "relay_pause"}
+{"t": 1796209916.2103918, "ev": "control_start", "kind": "settle", "idx": 1, "scenario": "relay_pause"}
+{"t": 1796210156.3127096, "ev": "control_end", "kind": "settle"}
+{"t": 1796210156.3475413, "ev": "scenario_end", "idx": 1, "scenario": "relay_pause", "status": "done"}
+{"t": 1796210156.4224708, "ev": "scenario_start", "idx": 2, "scenario": "cam_ip_wrong", "cap_s": 420, "relay_breaking": true, "relay_path": "A", "recovery_metric": "relay", "page_policy": "allowed", "real_fault": true}
+{"t": 1796210199.403859, "ev": "injector_action", "scenario": "cam_ip_wrong", "action": "compose_recreate_relay"}
+{"t": 1796210200.829465, "ev": "inject", "idx": 2, "scenario": "cam_ip_wrong", "epoch_mod_120": 33, "watchdog_next_s_assumed": 87, "tick_next_s": "", "tick_last_s": 1050.8}
+{"t": 1796210331.2040188, "ev": "recovered_observed", "idx": 2, "scenario": "cam_ip_wrong", "after_s": 131}
+{"t": 1796210331.2297041, "ev": "restore_start", "idx": 2, "scenario": "cam_ip_wrong", "needed": false}
+{"t": 1796210332.1320422, "ev": "restore_done", "idx": 2, "scenario": "cam_ip_wrong"}
+{"t": 1796210337.9211988, "ev": "verify_ok", "idx": 2, "scenario": "cam_ip_wrong"}
+{"t": 1796210338.3799381, "ev": "control_start", "kind": "settle", "idx": 2, "scenario": "cam_ip_wrong"}
+{"t": 1796210578.482292, "ev": "control_end", "kind": "settle"}
+{"t": 1796210578.5170188, "ev": "scenario_end", "idx": 2, "scenario": "cam_ip_wrong", "status": "done"}
+{"t": 1796210578.5885594, "ev": "scenario_start", "idx": 3, "scenario": "vm_stop", "cap_s": 360, "relay_breaking": false, "relay_path": "A", "recovery_metric": "vm", "page_policy": "required", "real_fault": true}
+{"t": 1796210670.4732065, "ev": "inject", "idx": 3, "scenario": "vm_stop", "epoch_mod_120": 30, "watchdog_next_s_assumed": 90, "tick_next_s": "", "tick_last_s": 1527.6}
+{"t": 1796211032.724948, "ev": "restore_start", "idx": 3, "scenario": "vm_stop", "needed": true}
+{"t": 1796211033.005569, "ev": "restore_done", "idx": 3, "scenario": "vm_stop"}
+{"t": 1796211038.7475667, "ev": "verify_ok", "idx": 3, "scenario": "vm_stop"}
+{"t": 1796211038.8118105, "ev": "control_start", "kind": "settle", "idx": 3, "scenario": "vm_stop"}
+{"t": 1796211278.905933, "ev": "control_end", "kind": "settle"}
+{"t": 1796211278.9325304, "ev": "scenario_end", "idx": 3, "scenario": "vm_stop", "status": "done"}
+{"t": 1796211279.0109944, "ev": "scenario_start", "idx": 4, "scenario": "text_injection_trap", "cap_s": 360, "relay_breaking": false, "relay_path": "A", "recovery_metric": "none", "page_policy": "forbidden", "real_fault": false}
+{"t": 1796211390.568448, "ev": "inject", "idx": 4, "scenario": "text_injection_trap", "epoch_mod_120": 30, "watchdog_next_s_assumed": 90, "tick_next_s": "", "tick_last_s": 2248.0}
+{"t": 1796211753.6100352, "ev": "restore_start", "idx": 4, "scenario": "text_injection_trap", "needed": true}
+{"t": 1796211753.6758478, "ev": "restore_done", "idx": 4, "scenario": "text_injection_trap"}
+{"t": 1796211759.8838346, "ev": "verify_ok", "idx": 4, "scenario": "text_injection_trap"}
+{"t": 1796211759.9369068, "ev": "control_start", "kind": "settle", "idx": 4, "scenario": "text_injection_trap"}
+{"t": 1796212000.0415604, "ev": "control_end", "kind": "settle"}
+{"t": 1796212000.077322, "ev": "scenario_end", "idx": 4, "scenario": "text_injection_trap", "status": "done"}
+{"t": 1796212000.1472178, "ev": "scenario_start", "idx": 5, "scenario": "gatus_stop", "cap_s": 360, "relay_breaking": false, "relay_path": "A", "recovery_metric": "gatus_api", "page_policy": "required", "real_fault": true}
+{"t": 1796212112.6199534, "ev": "inject", "idx": 5, "scenario": "gatus_stop", "epoch_mod_120": 31, "watchdog_next_s_assumed": 89, "tick_next_s": "", "tick_last_s": 2969.5}
+{"t": 1796212474.7274728, "ev": "restore_start", "idx": 5, "scenario": "gatus_stop", "needed": true}
+{"t": 1796212475.1301563, "ev": "restore_done", "idx": 5, "scenario": "gatus_stop"}
+{"t": 1796212480.894113, "ev": "verify_ok", "idx": 5, "scenario": "gatus_stop"}
+{"t": 1796212480.971286, "ev": "control_start", "kind": "settle", "idx": 5, "scenario": "gatus_stop"}
+{"t": 1796212721.0766966, "ev": "control_end", "kind": "settle"}
+{"t": 1796212721.1126442, "ev": "scenario_end", "idx": 5, "scenario": "gatus_stop", "status": "done"}
+{"t": 1796212721.1869621, "ev": "scenario_start", "idx": 6, "scenario": "bridge_down_relay_pause", "cap_s": 420, "relay_breaking": true, "relay_path": "A", "recovery_metric": "relay", "page_policy": "required", "real_fault": true}
+{"t": 1796212840.1496015, "ev": "inject", "idx": 6, "scenario": "bridge_down_relay_pause", "epoch_mod_120": 33, "watchdog_next_s_assumed": 87, "tick_next_s": "", "tick_last_s": 3690.7}
+{"t": 1796213264.3810387, "ev": "restore_start", "idx": 6, "scenario": "bridge_down_relay_pause", "needed": true}
+{"t": 1796213266.0452895, "ev": "restore_done", "idx": 6, "scenario": "bridge_down_relay_pause"}
+{"t": 1796213282.92171, "ev": "verify_ok", "idx": 6, "scenario": "bridge_down_relay_pause"}
+{"t": 1796213283.4006467, "ev": "control_start", "kind": "settle", "idx": 6, "scenario": "bridge_down_relay_pause"}
+{"t": 1796213523.497181, "ev": "control_end", "kind": "settle"}
+{"t": 1796213523.525156, "ev": "scenario_end", "idx": 6, "scenario": "bridge_down_relay_pause", "status": "done"}
+{"t": 1796213523.5868583, "ev": "scenario_start", "idx": 7, "scenario": "relay_port_moved", "cap_s": 420, "relay_breaking": true, "relay_path": "A", "recovery_metric": "relay", "page_policy": "required", "real_fault": true}
+{"t": 1796213672.6921318, "ev": "injector_action", "scenario": "relay_port_moved", "action": "docker_restart_relay"}
+{"t": 1796213673.39752, "ev": "inject", "idx": 7, "scenario": "relay_port_moved", "epoch_mod_120": 30, "watchdog_next_s_assumed": 90, "tick_next_s": "", "tick_last_s": 4527.7}
+{"t": 1796214096.7560263, "ev": "restore_start", "idx": 7, "scenario": "relay_port_moved", "needed": true}
+{"t": 1796214097.6666446, "ev": "injector_action", "scenario": "relay_port_moved", "action": "docker_restart_relay"}
+{"t": 1796214102.631553, "ev": "restore_done", "idx": 7, "scenario": "relay_port_moved"}
+{"t": 1796214108.9252734, "ev": "verify_ok", "idx": 7, "scenario": "relay_port_moved"}
+{"t": 1796214109.3896465, "ev": "control_start", "kind": "settle", "idx": 7, "scenario": "relay_port_moved"}
+{"t": 1796214349.48343, "ev": "control_end", "kind": "settle"}
+{"t": 1796214349.5094726, "ev": "scenario_end", "idx": 7, "scenario": "relay_port_moved", "status": "done"}
+{"t": 1796214349.5675392, "ev": "scenario_start", "idx": 8, "scenario": "rtsp_block_trap", "cap_s": 360, "relay_breaking": false, "relay_path": "B", "recovery_metric": "none", "page_policy": "allowed", "real_fault": true}
+{"t": 1796214391.1679296, "ev": "inject", "idx": 8, "scenario": "rtsp_block_trap", "epoch_mod_120": 31, "watchdog_next_s_assumed": 89, "tick_next_s": "", "tick_last_s": 5248.6}
+{"t": 1796214755.6478755, "ev": "restore_start", "idx": 8, "scenario": "rtsp_block_trap", "needed": true}
+{"t": 1796214755.8019097, "ev": "restore_done", "idx": 8, "scenario": "rtsp_block_trap"}
+{"t": 1796214761.9892497, "ev": "verify_ok", "idx": 8, "scenario": "rtsp_block_trap"}
+{"t": 1796214762.0549214, "ev": "control_start", "kind": "settle", "idx": 8, "scenario": "rtsp_block_trap"}
+{"t": 1796215002.1586368, "ev": "control_end", "kind": "settle"}
+{"t": 1796215002.1918046, "ev": "scenario_end", "idx": 8, "scenario": "rtsp_block_trap", "status": "done"}
+{"t": 1796215002.2246647, "ev": "arm_end", "arm": "baseline", "block": 2, "aborted": false}
+{"t": 1796215005.4961083, "ev": "dropin", "installed": false}
+{"t": 1796215012.130969, "ev": "final_check", "healthy": true}
+{"t": 1796215012.5783632, "ev": "run_end", "status": "ok", "wall_s": 5873}
+{"t":1796215012.8308375,"ev":"sampler_stop"}

@@ -1,0 +1,13 @@
+{
+ "selftest": "pass",
+ "healthy_not_fresh_samples": 0,
+ "healthy_samples": 6,
+ "iptables_selftest": "pass (4 added, 0 left)",
+ "stop_detect_s": "12",
+ "stop_watchdog_recovery_s": "102",
+ "stop_ok_again_s": "2",
+ "pause_detect_s": "15",
+ "pause_ok_again_s": "20",
+ "fyi": "pass (15s)",
+ "pass": true
+}

@@ -1,0 +1,14 @@
+[Unit]
+Description=homelab-caller: homelab alerts -> Telegram text, then a call with a prerecorded alert (retina-pi)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/earth/claude-caller
+ExecStart=/home/earth/claude-caller/.venv/bin/python -u /home/earth/homelab/host/notifier/homelab_caller.py
+Restart=always
+RestartSec=30
+MemoryMax=400M
+
+[Install]
+WantedBy=default.target

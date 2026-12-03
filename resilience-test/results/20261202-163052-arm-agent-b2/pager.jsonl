@@ -1,0 +1,31 @@
+{"t":1796204297.862613,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":"alert","scenario":"relay_pause","phase":"observe"}
+{"t":1796204328.626,"log":"Sent 1 FYI","scenario":"relay_pause","phase":"observe"}
+{"t":1796204320.382905,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"relay_pause","phase":"observe"}
+{"t":1796204433.575,"log":"Texted you about 1 item(s)","scenario":"relay_pause","phase":"observe"}
+{"t":1796204646.081638,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":null,"scenario":"relay_pause","phase":"settle"}
+{"t":1796204951.8605442,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"cam_ip_wrong","phase":"observe"}
+{"t":1796204959.061,"log":"Sent 1 FYI","scenario":"cam_ip_wrong","phase":"observe"}
+{"t":1796205002.8918009,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":"alert","scenario":"cam_ip_wrong","phase":"observe"}
+{"t":1796205065.4762998,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":null,"scenario":"cam_ip_wrong","phase":"settle"}
+{"t":1796205459.7464335,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"vm_stop","phase":"observe"}
+{"t":1796205469.493,"log":"Sent 1 FYI","scenario":"vm_stop","phase":"observe"}
+{"t":1796206880.342,"log":"Sent 1 FYI","scenario":"gatus_stop","phase":"observe"}
+{"t":1796206870.1505644,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"gatus_stop","phase":"observe"}
+{"t":1796207255.688,"log":"Sent 1 FYI","scenario":"bridge_down_relay_pause","phase":"observe"}
+{"t":1796207250.8722641,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"bridge_down_relay_pause","phase":"observe"}
+{"t":1796207297.3264658,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":"alert","scenario":"bridge_down_relay_pause","phase":"observe"}
+{"t":1796207398.973403,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"bridge_down_relay_pause","phase":"observe"}
+{"t":1796207405.886,"log":"Sent 1 FYI","scenario":"bridge_down_relay_pause","phase":"observe"}
+{"t":1796207405.6667624,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":null,"scenario":"bridge_down_relay_pause","phase":"observe"}
+{"t":1796207882.758688,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":"alert","scenario":"relay_port_moved","phase":"observe"}
+{"t":1796207901.25,"log":"Sent 1 FYI","scenario":"relay_port_moved","phase":"observe"}
+{"t":1796207890.5315282,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_rtsp","kind":"alert","scenario":"relay_port_moved","phase":"observe"}
+{"t":1796207893.1714332,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"relay_port_moved","phase":"observe"}
+{"t":1796208016.14,"log":"Texted you about 2 item(s)","scenario":"relay_port_moved","phase":"observe"}
+{"t":1796208244.651332,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_cam1","kind":null,"scenario":"relay_port_moved","phase":"settle"}
+{"t":1796208250.5317345,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_rtsp","kind":null,"scenario":"relay_port_moved","phase":"settle"}
+{"t":1796208610.5298831,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_rtsp","kind":"alert","scenario":"rtsp_block_trap","phase":"observe"}
+{"t":1796208638.8165667,"file":"fyi.jsonl","session_prefix":"","session":"","kind":null,"scenario":"rtsp_block_trap","phase":"observe"}
+{"t":1796208651.743,"log":"Sent 1 FYI","scenario":"rtsp_block_trap","phase":"observe"}
+{"t":1796208737.811,"log":"Texted you about 1 item(s)","scenario":"rtsp_block_trap","phase":"observe"}
+{"t":1796208910.5310104,"file":"events.jsonl","session_prefix":"gatus","session":"gatus:edge_rtsp","kind":null,"scenario":"rtsp_block_trap","phase":"settle"}

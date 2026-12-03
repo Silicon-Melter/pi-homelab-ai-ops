@@ -1,0 +1,24 @@
+{"t": 1796188541.5253851, "ev": "run_start", "mode": "calibration", "seed": 20261201}
+{"t":1796188573.811281,"ev":"sampler_start","pid":757420}
+{"t": 1796188578.8056343, "ev": "arm_set", "arm": "baseline", "tick_wait_s": 0}
+{"t": 1796188582.0514414, "ev": "dropin", "installed": true, "dir": "/run/user/1000/systemd/user/homelab-caller.service.d"}
+{"t": 1796188583.183603, "ev": "cal_phase", "phase": "healthy"}
+{"t": 1796188703.4479876, "ev": "scenario_start", "idx": 901, "scenario": "relay_stop", "cap_s": 150, "relay_breaking": true, "relay_path": "A", "recovery_metric": "relay", "page_policy": "allowed", "real_fault": true}
+{"t": 1796188703.48078, "ev": "cal_phase", "phase": "stop"}
+{"t": 1796188705.3549378, "ev": "inject", "idx": 901, "scenario": "relay_stop", "epoch_mod_120": 23, "watchdog_next_s_assumed": 97, "tick_next_s": "", "tick_last_s": ""}
+{"t": 1796188844.174313, "ev": "restore_start", "idx": 901, "scenario": "relay_stop", "needed": true}
+{"t": 1796188844.6463, "ev": "restore_done", "idx": 901, "scenario": "relay_stop"}
+{"t": 1796188852.3801157, "ev": "verify_ok", "idx": 901, "scenario": "relay_stop"}
+{"t": 1796188852.8200474, "ev": "scenario_end", "idx": 901, "scenario": "relay_stop", "status": "done"}
+{"t": 1796188912.9348772, "ev": "scenario_start", "idx": 902, "scenario": "relay_pause", "cap_s": 90, "relay_breaking": true, "relay_path": "A", "recovery_metric": "relay", "page_policy": "allowed", "real_fault": true}
+{"t": 1796188912.9682379, "ev": "cal_phase", "phase": "pause"}
+{"t": 1796188913.8815484, "ev": "inject", "idx": 902, "scenario": "relay_pause", "epoch_mod_120": 112, "watchdog_next_s_assumed": 8, "tick_next_s": "", "tick_last_s": ""}
+{"t": 1796189003.1629825, "ev": "restore_start", "idx": 902, "scenario": "relay_pause", "needed": true}
+{"t": 1796189004.5540626, "ev": "restore_done", "idx": 902, "scenario": "relay_pause"}
+{"t": 1796189031.098751, "ev": "verify_ok", "idx": 902, "scenario": "relay_pause"}
+{"t": 1796189031.5337272, "ev": "scenario_end", "idx": 902, "scenario": "relay_pause", "status": "done"}
+{"t": 1796189031.5614471, "ev": "cal_phase", "phase": "fyi"}
+{"t": 1796189109.9904583, "ev": "dropin", "installed": false}
+{"t": 1796189116.1206403, "ev": "final_check", "healthy": true}
+{"t": 1796189116.5691307, "ev": "run_end", "status": "ok", "wall_s": 575}
+{"t":1796189116.8736,"ev":"sampler_stop"}

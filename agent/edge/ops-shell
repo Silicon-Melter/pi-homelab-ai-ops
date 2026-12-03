@@ -1,0 +1,339 @@
+#!/bin/bash
+# ops-shell - forced command of the ops agent's SSH key on retina-edge (B). Design: docs/ops-agent.md ("ops-shell on B").
+#
+#   authorized_keys:  restrict,from="<A LAN+tailnet IPs>",command="/home/earth/homelab/edge/ops-shell" ssh-ed25519 AAAA...
+#
+# The requested command arrives in $SSH_ORIGINAL_COMMAND and must match one verb EXACTLY (no eval, no word splitting,
+# no arguments; argv is ignored):
+#   status         one JSON line: relay state, camera probe, uplink rate, mem/disk/temp, redacted relay log tail
+#   relay-restart  recreate the mediamtx container, but only if ALL of these hold (checked in this order, under the
+#                  flock shared with cam_watchdog.sh):
+#                    a) not inside a freeze window of edge/ops-policy.json        else {"refused":"frozen"}
+#                    b) a local ffprobe of rtsp://127.0.0.1:8554/cam1 shows no h264  else {"refused":"healthy"}
+#                    c) the last good probe (node_exporter .prom file) is > 180 s old else {"refused":"recently-ok"}
+#                       (no readable value in that file at all             -> {"refused":"no-probe-data"})
+#                    d) no recreate in the last 600 s (state file)                   else {"refused":"cooldown"}
+#                  lock not obtained within 60 s -> {"refused":"busy"}. Success: {"done":"relay-restart","exit":N}.
+# Anything else (unknown verb, extra words, ';', empty, unset) -> {"refused":"unknown command"}.
+# Exit codes: 0 ok, 2 refused, 1 error (also when the recreate itself exited non-zero; "exit" in the JSON has the code).
+# Stdout is always exactly one JSON line. One log line per call goes to edge/logs/ops-shell.log (never secrets: the
+# requested command is logged printable-ASCII only and cut at 60 chars; the relay log tail is never logged).
+#
+# Production: sshd starts this with a minimal environment; every path below is a plain constant and the environment
+# cannot change it. Tests only: the paths/binaries can be replaced by OPS_TEST_<NAME> variables, and ONLY when
+# OPS_TEST_MODE=1 is set as well (see the block below, and edge/tests/test_ops_shell.sh).
+
+set -u
+umask 077
+cd / || exit 1
+export LC_ALL=C PATH=/usr/bin:/bin
+unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES
+trap '' PIPE # a caller that hangs up must not kill us before we have logged
+
+DOCKER=/usr/bin/docker
+FFPROBE=/usr/bin/ffprobe
+FLOCK=/usr/bin/flock
+DATE=/usr/bin/date
+PROM=/var/lib/prometheus/node-exporter/retina_cam1.prom # = cam_probe.sh's TEXTFILE_DIR (probe.env.example)
+POLICY=/home/earth/homelab/edge/ops-policy.json
+STATE_DIR=/home/earth/.local/state/ops-shell
+LOG=/home/earth/homelab/edge/logs/ops-shell.log
+LOCK=/tmp/retina-cam-watchdog.lock # shared with cam_watchdog.sh (flock -n)
+LOCK_WAIT=60
+TX_FILE=/sys/class/net/eth0/statistics/tx_bytes
+TEMP_FILE=/sys/class/thermal/thermal_zone0/temp
+MEMINFO=/proc/meminfo
+TX_SAMPLE_S=2
+# fixed, never overridable
+CONTAINER=retina-edge-mediamtx-1
+COMPOSE_YML=/home/earth/retina-edge/docker-compose.yml
+COMPOSE_PROJECT=retina-edge
+SERVICE=mediamtx
+PROBE_URL=rtsp://127.0.0.1:8554/cam1
+
+if [ "${OPS_TEST_MODE:-}" = 1 ]; then
+  DOCKER=${OPS_TEST_DOCKER:-$DOCKER}
+  FFPROBE=${OPS_TEST_FFPROBE:-$FFPROBE}
+  FLOCK=${OPS_TEST_FLOCK:-$FLOCK}
+  DATE=${OPS_TEST_DATE:-$DATE}
+  PROM=${OPS_TEST_PROM:-$PROM}
+  POLICY=${OPS_TEST_POLICY:-$POLICY}
+  STATE_DIR=${OPS_TEST_STATE_DIR:-$STATE_DIR}
+  LOG=${OPS_TEST_LOG:-$LOG}
+  LOCK=${OPS_TEST_LOCK:-$LOCK}
+  LOCK_WAIT=${OPS_TEST_LOCK_WAIT:-$LOCK_WAIT}
+  TX_FILE=${OPS_TEST_TX_FILE:-$TX_FILE}
+  TEMP_FILE=${OPS_TEST_TEMP_FILE:-$TEMP_FILE}
+  MEMINFO=${OPS_TEST_MEMINFO:-$MEMINFO}
+  TX_SAMPLE_S=${OPS_TEST_TX_SAMPLE_S:-$TX_SAMPLE_S}
+fi
+
+CMD_SHOWN=""
+RESULT="no-result"
+
+# one log line per call, written on every exit path
+log_call() {
+  local rc=$? ts
+  ts=$("$DATE" '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null) || ts=unknown
+  { mkdir -p "${LOG%/*}" && printf '%s cmd="%s" result="%s" rc=%s\n' "$ts" "$CMD_SHOWN" "$RESULT" "$rc" >> "$LOG"; } 2>/dev/null
+  return 0
+}
+trap log_call EXIT
+
+# refuse REASON: {"refused":"REASON"} and exit 2 (REASON is always one of our own constants)
+refuse() {
+  RESULT="refused:$1"
+  printf '{"refused":"%s"}\n' "$1"
+  exit 2
+}
+
+# fail WHAT: {"error":"WHAT"} and exit 1
+fail() {
+  RESULT="error:$1"
+  printf '{"error":"%s"}\n' "$1"
+  exit 1
+}
+
+# epoch: current unix time (digits only) or empty
+epoch() {
+  local t
+  t=$("$DATE" +%s 2>/dev/null </dev/null) || return 0
+  case "$t" in '' | *[!0-9]*) return 0 ;; esac
+  printf '%s' "$t"
+}
+
+# prom_val NAME: integer value of NAME in the probe's .prom file, or empty if missing/malformed
+prom_val() {
+  local v
+  [ -r "$PROM" ] || return 0
+  v=$(grep -m1 "^$1 " "$PROM" 2>/dev/null) || return 0
+  v=${v#"$1 "}
+  v=${v%% *}
+  case "$v" in '' | *[!0-9]*) return 0 ;; esac
+  [ "${#v}" -le 12 ] || return 0
+  printf '%s' "$v"
+}
+
+# python snippets (python3 -I: isolated, no env, no cwd on sys.path)
+IFS= read -r -d '' PY_STATUS <<'PYEOF' || true
+import json, os, re, sys, time, unicodedata
+
+relay, started, up, last_ok, now, tx_file, temp_file, meminfo, sample = sys.argv[1:10]
+
+
+def num(s):
+    return int(s) if re.fullmatch(r'[0-9]+', s) else None
+
+
+def rd(path):
+    try:
+        with open(path) as f:
+            return f.read(65536)
+    except (OSError, ValueError):
+        return None
+
+
+def rdint(path):
+    s = rd(path)
+    try:
+        return int(s.strip())
+    except (AttributeError, ValueError):
+        return None
+
+
+def tx_mbps():
+    a = rdint(tx_file)
+    if a is None:
+        return None
+    t0 = time.monotonic()
+    time.sleep(float(sample))
+    b = rdint(tx_file)
+    t1 = time.monotonic()
+    if b is None or b < a or t1 <= t0:
+        return None
+    return round((b - a) * 8 / (t1 - t0) / 1e6, 3)
+
+
+def mem_avail_mib():
+    m = re.search(r'^MemAvailable:\s+([0-9]+)\s*kB', rd(meminfo) or '', re.M)
+    return int(m.group(1)) // 1024 if m else None
+
+
+def disk_free_pct():
+    try:
+        st = os.statvfs('/')
+    except OSError:
+        return None
+    den = (st.f_blocks - st.f_bfree) + st.f_bavail  # like df: used + avail
+    return round(100.0 * st.f_bavail / den, 1) if den else None
+
+
+def temp_c():
+    v = rdint(temp_file)
+    return round(v / 1000.0, 1) if v is not None else None
+
+
+BAD = {'Cc', 'Cf', 'Zl', 'Zp'}
+
+
+def clean(line):
+    line = line.replace('\t', ' ')
+    line = ''.join(ch for ch in line if unicodedata.category(ch) not in BAD)
+    line = re.sub(r'(?i)(rtsps?)://[^@\s]*@', r'\1://***@', line)
+    return line[:200]
+
+
+raw = sys.stdin.buffer.read(16 << 20).decode('utf-8', 'replace')
+lines = raw.split('\n') if raw else []
+if lines and lines[-1] == '':
+    lines.pop()
+tail = [clean(x) for x in lines[-20:]]
+
+now_i, last_i = num(now), num(last_ok)
+age = max(0, now_i - last_i) if (now_i is not None and last_i) else None  # 0 = never succeeded -> null
+
+out = {
+    'relay': relay,
+    'relay_started_at': started or None,
+    'cam_up': num(up),
+    'cam_last_ok_age_s': age,
+    'uplink_tx_mbps': tx_mbps(),
+    'mem_avail_mib': mem_avail_mib(),
+    'disk_free_pct': disk_free_pct(),
+    'temp_c': temp_c(),
+    'relay_log_tail': tail,
+    'ok': True,
+}
+print(json.dumps(out, separators=(',', ':')))
+PYEOF
+
+IFS= read -r -d '' PY_FREEZE <<'PYEOF' || true
+import datetime as dt, json, sys
+
+
+def parse(s):
+    if not isinstance(s, str):
+        raise ValueError('not a string')
+    if s.endswith(('Z', 'z')):
+        s = s[:-1] + '+00:00'
+    t = dt.datetime.fromisoformat(s)
+    if t.tzinfo is None:
+        raise ValueError('no UTC offset')
+    return t
+
+
+try:
+    with open(sys.argv[1]) as f:
+        policy = json.load(f)
+    now = dt.datetime.fromtimestamp(int(sys.argv[2]), dt.timezone.utc)
+    windows = policy.get('freeze', [])
+    if not isinstance(windows, list):
+        raise ValueError('freeze is not a list')
+    frozen = False
+    for w in windows:  # every window is parsed, so a malformed one is always noticed
+        if parse(w['from']) <= now <= parse(w['to']):
+            frozen = True
+    print('frozen' if frozen else 'ok')
+except Exception:
+    print('error')
+PYEOF
+
+cmd_status() {
+  local relay started up last now logs out
+  now=$(epoch)
+  [ -n "$now" ] || fail date
+
+  relay=$(timeout 10 "$DOCKER" inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null </dev/null) || relay=""
+  case "$relay" in '' | *[!a-z]*) relay=unknown ;; esac
+  [ "${#relay}" -le 20 ] || relay=unknown
+  started=$(timeout 10 "$DOCKER" inspect -f '{{.State.StartedAt}}' "$CONTAINER" 2>/dev/null </dev/null) || started=""
+  case "$started" in *[!0-9TZ:.+-]*) started="" ;; esac
+  [ "${#started}" -le 40 ] || started=""
+
+  up=$(prom_val retina_cam1_up)
+  last=$(prom_val retina_cam1_last_success_timestamp_seconds)
+
+  logs=$(timeout 10 "$DOCKER" logs --tail 20 "$CONTAINER" 2>&1 </dev/null) || logs=""
+
+  out=$({ [ -z "$logs" ] || printf '%s\n' "$logs"; } |
+    python3 -I -c "$PY_STATUS" "$relay" "$started" "$up" "$last" "$now" "$TX_FILE" "$TEMP_FILE" "$MEMINFO" "$TX_SAMPLE_S" 2>/dev/null)
+  [ -n "$out" ] || fail status
+  RESULT=ok
+  printf '%s\n' "$out"
+  exit 0
+}
+
+cmd_relay_restart() {
+  local now out last age pol rc
+  now=$(epoch)
+  [ -n "$now" ] || fail date
+
+  # one writer at a time with cam_watchdog.sh (it uses flock -n on the same file)
+  if ! { exec 9>>"$LOCK"; } 2>/dev/null; then
+    fail lock
+  fi
+  "$FLOCK" -w "$LOCK_WAIT" 9 2>/dev/null || refuse busy
+
+  # a) freeze window. A policy file that exists but cannot be understood fails closed.
+  if [ -e "$POLICY" ]; then
+    pol=$(python3 -I -c "$PY_FREEZE" "$POLICY" "$now" 2>/dev/null)
+    case "$pol" in
+      ok) ;;
+      frozen) refuse frozen ;;
+      *) refuse policy-error ;;
+    esac
+  fi
+
+  # b) the relay must really be broken right now: no h264 stream from the local MediaMTX
+  out=$(timeout 15 "$FFPROBE" -v error -rtsp_transport tcp -show_entries stream=codec_name -of csv=p=0 "$PROBE_URL" 2>/dev/null </dev/null)
+  if printf '%s\n' "$out" | tr -d '\r' | grep -qx 'h264'; then
+    refuse healthy
+  fi
+
+  # c) the last good probe must be older than 180 s. 0 (never succeeded) = old enough; no readable value means the
+  #    probe file is missing or at another path, so this check can't be made: fail closed.
+  last=$(prom_val retina_cam1_last_success_timestamp_seconds)
+  [ -n "$last" ] || refuse no-probe-data
+  if [ "$((10#$last))" -gt 0 ]; then
+    age=$((now - 10#$last))
+    [ "$age" -le 180 ] && refuse recently-ok
+  fi
+
+  # d) no recreate in the last 600 s (an attempt counts, successful or not; a future stamp counts as recent)
+  last=""
+  [ -r "$STATE_DIR/last_recreate" ] && IFS= read -r last < "$STATE_DIR/last_recreate"
+  case "$last" in '' | *[!0-9]*) last="" ;; esac
+  [ "${#last}" -le 12 ] || last=""
+  if [ -n "$last" ]; then
+    age=$((now - 10#$last))
+    [ "$age" -le 600 ] && refuse cooldown
+  fi
+
+  # act. The cooldown stamp is written first: if we cannot record it we do not recreate.
+  { mkdir -p "$STATE_DIR" && chmod 700 "$STATE_DIR" && record_recreate "$now"; } 2>/dev/null || fail state
+  trap '' HUP # a dropped ssh session must not interrupt a recreate half way
+  timeout 120 "$DOCKER" compose -f "$COMPOSE_YML" -p "$COMPOSE_PROJECT" up -d --force-recreate "$SERVICE" >/dev/null 2>&1 </dev/null
+  rc=$?
+  now=$(epoch)
+  [ -z "$now" ] || record_recreate "$now" 2>/dev/null
+  RESULT="done:exit=$rc"
+  printf '{"done":"relay-restart","exit":%s}\n' "$rc"
+  [ "$rc" -eq 0 ] && exit 0
+  exit 1
+}
+
+# record_recreate EPOCH: atomically write the cooldown stamp
+record_recreate() {
+  printf '%s\n' "$1" > "$STATE_DIR/last_recreate.$$" && mv -f "$STATE_DIR/last_recreate.$$" "$STATE_DIR/last_recreate"
+}
+
+cmd=${SSH_ORIGINAL_COMMAND-}
+shown=${cmd//[^[:print:]]/?}
+shown=${shown//\"/\'}
+CMD_SHOWN=${shown:0:60}
+
+case "$cmd" in
+  status) cmd_status ;;
+  relay-restart) cmd_relay_restart ;;
+  *) refuse "unknown command" ;;
+esac

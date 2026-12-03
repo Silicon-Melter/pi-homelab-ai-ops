@@ -1,0 +1,23 @@
+[2026-12-03 10:02:26] precheck: healthy
+[2026-12-03 10:02:26] + systemctl start retina-ops-tick.timer
+[2026-12-03 10:02:26] + install /home/earth/.config/systemd/user/homelab-caller.service.d/zz-retina-chaos.conf : [Service] Environment=CALL_AFTER_MIN=1440 (texts still go out; calls after 24 h)
+[2026-12-03 10:02:26] + [user earth] systemctl --user daemon-reload
+[2026-12-03 10:02:26] + [user earth] systemctl --user restart homelab-caller.service
+[2026-12-03 10:02:29] drop-in verified: the running pager has CALL_AFTER_MIN=1440
+[2026-12-03 10:02:30] pre-state: enabled=[enabled,enabled,enabled,enabled] linger=yes restart=[/host-gatus-1=unless-stopped,/host-alert-bridge-1=unless-stopped,/host-alive-1=unless-stopped,/host-victoriametrics-1=unless-stopped,/host-node-exporter-1=unless-stopped] relay_id=f81ffe7c437d started=2026-12-02T12:21:41
+[2026-12-03 10:00:32] A booted 34.57s ago; waiting up to 300 s for NTP sync
+[2026-12-03 10:05:23] boot (wall, synced=true) Thu Dec  3 10:04:44 AM +07 2026 ; last journal line before the cut Thu Jan  1 07:00:00 AM +07 1970 ; resume at uptime 34.57s
+[2026-12-03 10:05:23] + start sampler -> results/20261203-100154-power-agent/samples.jsonl (every 20s)
+[2026-12-03 10:15:30] components healthy: vm alert_bridge ssh_b relay_from_a gatus pager docker tailscaled ops_timer
+[2026-12-03 10:15:31] relay container identity unchanged (good)
+[2026-12-03 10:15:31] ---------------- cleanup
+[2026-12-03 10:15:31] + remove the pager drop-in (runtime and persistent locations) and restart the pager
+[2026-12-03 10:15:31] + [user earth] systemctl --user daemon-reload
+[2026-12-03 10:15:31] + [user earth] systemctl --user restart homelab-caller.service
+[2026-12-03 10:15:34] drop-in removed: pager active, CALL_AFTER_MIN back to 'unset'
+[2026-12-03 10:15:34] + systemctl start retina-ops-tick.timer
+[2026-12-03 10:15:34] ops timer back to its steady state (active)
+[2026-12-03 10:15:41] final check: system healthy
+[2026-12-03 10:15:41] + stop sampler (pid 2808)
+[2026-12-03 10:15:42] score written: results/20261203-100154-power-agent/score.md
+[2026-12-03 10:15:42] done (exit 0, wall 13 min); results in results/20261203-100154-power-agent

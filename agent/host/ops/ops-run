@@ -1,0 +1,668 @@
+#!/bin/bash -p
+# ops-run: the fixed-verb command surface of the ops agent (docs/ops-agent.md, "ops-run verbs"). Root-owned, run as
+# `earth` through ONE sudo rule: retina-ops ALL=(earth) NOPASSWD: /usr/local/lib/retina-ops/ops-run
+#
+#   ops-run status                          status JSON (sources each carry ok/error)
+#   ops-run restart gatus|alert-bridge|homelab-caller
+#                                           only if that service is down/unhealthy right now; 3 per hour per service
+#   ops-run relay-restart                   forwards to B's `ops-shell relay-restart` (B re-checks); 3 per hour
+#   ops-run notify fyi|page|fallback        message on STDIN (<= 4096 bytes read; control characters dropped,
+#                                           whitespace collapsed, secrets redacted, at most 400 chars INCLUDING the
+#                                           prefix "[AI] " ("[ops] " for fallback)).
+#                                           fyi -> ~/claude-caller/inbox/fyi.jsonl {"t","text"}
+#                                           page/fallback -> ~/claude-caller/inbox/events.jsonl, a Notification row
+#                                           like alert_bridge.build_row TRIGGERED, session "ops:<uuid4>",
+#                                           cwd /homelab/ops, account homelab, kind alert.
+#                                           Caps per rolling 24 h: fyi 20, page 6, fallback 6 (separate budgets).
+#
+# Output: exactly one JSON object on stdout. Exit 0 ok, 2 refused/invalid, 1 error. Never prints secrets.
+# Verbs are matched exactly (no eval, no globbing of user input); extra or unknown arguments exit 2.
+#
+# HARDENING (red-team findings 2 and 8)
+#  * `#!/bin/bash -p`: bash ignores BASH_ENV/ENV/SHELLOPTS and does not import exported functions from the caller.
+#  * `set -u`, `cd /`, then the script re-executes itself under `env -i PATH=/usr/bin:/bin HOME=... XDG_RUNTIME_DIR=...
+#    LC_ALL=C`, so nothing from the caller (LD_PRELOAD, DOCKER_HOST, COMPOSE_FILE, PATH, ...) survives.
+#  * The re-exec marker OPS_RUN_CLEAN=1 is NOT trusted by itself: the marked stage reads /proc/self/environ and
+#    refuses (exit 2, "unclean_environment") unless the environment is exactly the expected set. A caller who forges
+#    the marker therefore gets a refusal, never a run with its own environment.
+#  * All external commands are called by absolute path. python3 runs as `python3 -I` and starts every child
+#    (docker, systemctl, ssh, curl) with an explicit four-variable environment.
+#  * Rate counters live in ~/.local/state/retina-ops (0700, owned by us, flock'ed; check + increment in one lock).
+#
+# TEST HOOK (OPS_RUN_TEST_ROOT) - how it works and why production cannot enable it
+#  Tests need fake docker/systemctl/ssh/curl/date and a throw-away home. The ONLY knob is the environment variable
+#  OPS_RUN_TEST_ROOT=<absolute dir>. It is honored only if ALL of these hold:
+#     1. this script file (the path it was started as) is owned by the current user      ([[ -O $SELF ]])
+#     2. the current user is not root                                                    ($EUID -ne 0)
+#     3. the directory exists, is owned by the current user and contains bin/
+#  Production runs the root-owned copy in /usr/local/lib/retina-ops/ (sudo pins that path), so condition 1 is false
+#  there: the variable is ignored whatever sudo passes through, and the clean-environment check then refuses a run in
+#  which it is present. A repository checkout owned by the developer satisfies 1-3, so the tests exercise the real
+#  script, including the real `env -i` re-exec (which forwards OPS_RUN_TEST_ROOT only when the hook is allowed).
+#  When honored: binaries named in $OPS_RUN_TEST_ROOT/bin/ replace the system ones (docker, systemctl, ssh, curl,
+#  date, setsid, timeout, flock, python3 - others stay real), HOME becomes $ROOT/home and the user runtime dir
+#  $ROOT/run. Nothing else changes. Do not chown the installed copy to the user the sudo rule runs it as.
+set -u
+SELF=$0
+[[ $SELF == /* ]] || SELF=$PWD/$SELF
+cd / || exit 1
+
+# ---- test hook decision (see header) ----
+HOOK=
+if [[ ${OPS_RUN_TEST_ROOT-} == /* && -d ${OPS_RUN_TEST_ROOT-}/bin && -O ${OPS_RUN_TEST_ROOT-} && -O $SELF && $EUID -ne 0 ]]; then
+  HOOK=$OPS_RUN_TEST_ROOT
+fi
+if [[ -n $HOOK ]]; then
+  HOME_DIR=$HOOK/home
+  XDG_DIR=$HOOK/run
+else
+  HOME_DIR=/home/earth
+  XDG_DIR=/run/user/1000
+fi
+CLEAN_PATH=/usr/bin:/bin
+
+refuse() { printf '{"refused":"%s"}\n' "$1"; exit 2; }
+fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 1; }
+
+# True if the environment this process was exec'd with is exactly the set the re-exec below creates.
+env_is_clean() {
+  local e w ok n=0
+  local -a want=("PATH=$CLEAN_PATH" "HOME=$HOME_DIR" "XDG_RUNTIME_DIR=$XDG_DIR" "LC_ALL=C" "OPS_RUN_CLEAN=1")
+  [[ -n $HOOK ]] && want+=("OPS_RUN_TEST_ROOT=$HOOK")
+  [[ -r /proc/self/environ ]] || return 1
+  while IFS= read -r -d '' e; do
+    n=$((n + 1))
+    ok=0
+    for w in "${want[@]}"; do
+      if [[ $e == "$w" ]]; then ok=1; break; fi
+    done
+    ((ok)) || return 1
+  done </proc/self/environ
+  ((n == ${#want[@]}))
+}
+
+if [[ ${OPS_RUN_CLEAN-} != 1 ]]; then
+  reexec=(PATH="$CLEAN_PATH" HOME="$HOME_DIR" XDG_RUNTIME_DIR="$XDG_DIR" LC_ALL=C OPS_RUN_CLEAN=1)
+  [[ -n $HOOK ]] && reexec+=(OPS_RUN_TEST_ROOT="$HOOK")
+  exec /usr/bin/env -i "${reexec[@]}" /bin/bash -p "$SELF" "$@"
+  exit 1
+fi
+env_is_clean || refuse unclean_environment
+unset OPS_RUN_CLEAN OPS_RUN_TEST_ROOT
+umask 077
+
+# ---- binaries (absolute paths; the hook may replace them, see header) ----
+DOCKER=/usr/bin/docker SYSTEMCTL=/usr/bin/systemctl SSH=/usr/bin/ssh CURL=/usr/bin/curl PY=/usr/bin/python3
+DATE=/usr/bin/date SETSID=/usr/bin/setsid TIMEOUT=/usr/bin/timeout FLOCK=/usr/bin/flock MKDIR=/usr/bin/mkdir
+if [[ -n $HOOK ]]; then
+  [[ -x $HOOK/bin/docker ]] && DOCKER=$HOOK/bin/docker
+  [[ -x $HOOK/bin/systemctl ]] && SYSTEMCTL=$HOOK/bin/systemctl
+  [[ -x $HOOK/bin/ssh ]] && SSH=$HOOK/bin/ssh
+  [[ -x $HOOK/bin/curl ]] && CURL=$HOOK/bin/curl
+  [[ -x $HOOK/bin/python3 ]] && PY=$HOOK/bin/python3
+  [[ -x $HOOK/bin/date ]] && DATE=$HOOK/bin/date
+  [[ -x $HOOK/bin/setsid ]] && SETSID=$HOOK/bin/setsid
+  [[ -x $HOOK/bin/timeout ]] && TIMEOUT=$HOOK/bin/timeout
+  [[ -x $HOOK/bin/flock ]] && FLOCK=$HOOK/bin/flock
+fi
+COMPOSE_FILE=$HOME_DIR/homelab/host/compose.yaml
+STATE=$HOME_DIR/.local/state/retina-ops
+
+# ---- the python half: status, service state, relay pass-through, notify ----
+IFS= read -r -d '' PYSRC <<'PYEOF' || true
+import concurrent.futures
+import fcntl
+import json
+import math
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+import unicodedata
+import uuid
+
+E = os.environ
+HOME, XDG = E["OPSRUN_HOME"], E["OPSRUN_XDG"]
+DOCKER, SYSTEMCTL, SSH, CURL = E["OPSRUN_DOCKER"], E["OPSRUN_SYSTEMCTL"], E["OPSRUN_SSH"], E["OPSRUN_CURL"]
+COMPOSE = E["OPSRUN_COMPOSE"]
+CHILD_ENV = {"PATH": "/usr/bin:/bin", "HOME": HOME, "XDG_RUNTIME_DIR": XDG, "LC_ALL": "C"}
+B_TARGET = "earth@100.64.0.2"
+SSH_OPTS = ["-F", "/dev/null", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
+            "-i", HOME + "/.ssh/retina_ops_b", "-o", "StrictHostKeyChecking=yes",
+            "-o", "UserKnownHostsFile=" + HOME + "/.config/retina-ops/known_hosts_b",
+            "-o", "ConnectTimeout=5", "-o", "BatchMode=yes"]
+URL_GATUS = "http://127.0.0.1:8080/api/v1/endpoints/statuses"
+URL_NODE_A = "http://127.0.0.1:9100/metrics"
+URL_NODE_B = "http://100.64.0.2:9100/metrics"
+URL_VM = "http://127.0.0.1:8428/health"
+URL_NET = "https://1.1.1.1"
+PI_HEALTH = HOME + "/homelab/host/metrics/pi_health.prom"
+PI_HEALTH_MAX_AGE_S = 300  # pi_health.timer runs every minute
+INBOX = HOME + "/claude-caller/inbox"
+EXPECTED_SERVICES = ("gatus", "alert-bridge", "alive", "victoriametrics", "node-exporter")
+UNIT_STATES = ("active", "inactive", "failed", "activating", "deactivating", "reloading", "maintenance",
+               "refreshing", "unknown")
+SRC_TIMEOUT = 8  # hard wall-clock limit per source, seconds
+
+REDACTIONS = [
+    (re.compile(r'rtsp://[^\s"\'\\]*@[^\s"\'\\]*', re.I), "rtsp://[redacted]"),
+    (re.compile(r'(?<=://)[^\s"\'\\/@]+:[^\s"\'\\/@]*@'), "[redacted]@"),
+    (re.compile(r'hc-ping\.com/[^\s"\'\\]*', re.I), "hc-ping.com/[redacted]"),
+    (re.compile(r'sk-ant-[^\s"\'\\]*', re.I), "[redacted-key]"),
+    (re.compile(r'\bbot\d+:[^\s"\'\\]*', re.I), "bot[redacted]"),
+]
+
+
+class SrcError(Exception):
+    pass
+
+
+def redact(s):
+    for rx, rep in REDACTIONS:
+        s = rx.sub(rep, s)
+    return s
+
+
+def clean(value, limit):
+    """One line of printable text: whitespace becomes one space, control/format characters are dropped."""
+    out = []
+    for ch in value:
+        if ch.isspace():
+            out.append(" ")
+        elif unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Co", "Cn"):
+            out.append(ch)
+    return " ".join("".join(out).split())[:limit].rstrip()
+
+
+def emit(obj, rc):
+    """Print one compact JSON line (ASCII only, secrets redacted) and exit."""
+    try:
+        s = redact(json.dumps(obj, separators=(",", ":"), ensure_ascii=True, allow_nan=False))
+        json.loads(s)  # the redaction must never break the document
+    except (ValueError, TypeError, RecursionError):
+        s, rc = '{"ok":false,"error":"internal"}', 1
+    sys.stdout.write(s + "\n")
+    sys.stdout.flush()
+    sys.exit(rc)
+
+
+def tidy(o, depth=0):
+    """Bound and scrub untrusted JSON (B's answer): clipped strings, lists, dicts and depth; redacted; finite numbers."""
+    if isinstance(o, str):
+        return redact(clean(o, 300))
+    if isinstance(o, bool) or o is None:
+        return o
+    if isinstance(o, int):
+        return o
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if depth >= 5:
+        return None
+    if isinstance(o, list):
+        return [tidy(x, depth + 1) for x in o[:40]]
+    if isinstance(o, dict):
+        return {clean(str(k), 80): tidy(v, depth + 1) for k, v in list(o.items())[:60]}
+    return None
+
+
+def run(argv, timeout, limit=1 << 20):
+    """Run argv with the clean environment, stdin closed, stderr dropped. Returns (rc, stdout[:limit])."""
+    try:
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             env=CHILD_ENV, cwd="/", start_new_session=True)
+    except OSError:
+        raise SrcError("exec failed")
+    try:
+        out, _ = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        p.stdout.close()
+        p.wait()
+        raise SrcError("timeout")
+    return p.returncode, out[:limit]
+
+
+def fetch(url, maxbytes=8 << 20):
+    rc, out = run([CURL, "-s", "-f", "-m", "5", "--max-filesize", str(maxbytes), url], SRC_TIMEOUT, maxbytes)
+    if rc != 0:
+        raise SrcError("curl exit %d" % rc)
+    return out
+
+
+def guarded(fn):
+    try:
+        return fn()
+    except SrcError as e:
+        return {"ok": False, "error": str(e)}, None
+    except ValueError:
+        return {"ok": False, "error": "bad json"}, None
+    except Exception:
+        return {"ok": False, "error": "internal"}, None
+
+
+# ---- sources: each returns ({"ok":..., ["error":...]}, payload) ----
+def s_gatus():
+    data = json.loads(fetch(URL_GATUS).decode("utf-8", "replace"))
+    if not isinstance(data, list):
+        raise SrcError("bad data")
+    m = {}
+    for e in data:
+        if not isinstance(e, dict):
+            continue
+        key = e.get("key")
+        if not isinstance(key, str):
+            key = "%s_%s" % (e.get("group") or "", e.get("name") or "")
+        res = e.get("results")
+        if isinstance(res, list) and res and isinstance(res[-1], dict) and isinstance(res[-1].get("success"), bool):
+            m[clean(key, 80)] = res[-1]["success"]
+    return {"ok": True}, m
+
+
+PROM_RE = re.compile(r"^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+(\S+)")
+LABEL_RE = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
+
+
+def parse_prom(text):
+    rows = []
+    for line in text.splitlines():
+        if not line or line[0] == "#":
+            continue
+        m = PROM_RE.match(line)
+        if not m:
+            continue
+        try:
+            v = float(m.group(3))
+        except ValueError:
+            continue
+        rows.append((m.group(1), dict(LABEL_RE.findall(m.group(2) or "")), v))
+    return rows
+
+
+def exporter_values(rows):
+    a = {}
+    for name, labels, v in rows:
+        if name == "node_memory_MemAvailable_bytes":
+            a["mem_avail_mib"] = int(v / 1048576)
+        elif name == "node_load1":
+            a["load1"] = round(v, 2)
+        elif name == "node_thermal_zone_temp" and labels.get("type") == "cpu-thermal" and "temp_c" not in a:
+            a["temp_c"] = round(v, 1)
+    if "temp_c" not in a:  # fall back to the hwmon copy of the same sensor
+        for name, labels, v in rows:
+            if name == "node_hwmon_temp_celsius" and "thermal" in labels.get("chip", ""):
+                a["temp_c"] = round(v, 1)
+                break
+    size = {}
+    for name, labels, v in rows:
+        if name == "node_filesystem_size_bytes" and labels.get("mountpoint") == "/":
+            size[tuple(sorted(labels.items()))] = v
+    best = None
+    for name, labels, v in rows:
+        if name == "node_filesystem_avail_bytes" and labels.get("mountpoint") == "/":
+            total = size.get(tuple(sorted(labels.items())), 0)
+            if total > 0 and (best is None or total > best[0]):
+                best = (total, v)
+    if best:
+        a["disk_free_pct"] = round(100.0 * best[1] / best[0], 1)
+    return a
+
+
+def s_node_a():
+    a = {"mem_avail_mib": None, "disk_free_pct": None, "temp_c": None, "throttled_now": None,
+         "undervoltage_now": None, "load1": None, "pi_health_age_s": None}
+    errs = []
+    try:
+        a.update(exporter_values(parse_prom(fetch(URL_NODE_A).decode("utf-8", "replace"))))
+    except SrcError as e:
+        errs.append("exporter: %s" % e)
+    missing = [k for k in ("mem_avail_mib", "disk_free_pct", "temp_c", "load1") if a[k] is None]
+    if missing and not errs:
+        errs.append("missing: " + ",".join(missing))
+    try:
+        fd = os.open(PI_HEALTH, os.O_RDONLY)
+        try:
+            age = int(time.time() - os.fstat(fd).st_mtime)
+            text = os.read(fd, 65536).decode("utf-8", "replace")
+        finally:
+            os.close(fd)
+        vals = {n: v for n, _, v in parse_prom(text)}
+        if "pi_throttled_now" in vals and "pi_undervoltage_now" in vals:
+            a["throttled_now"] = int(vals["pi_throttled_now"])
+            a["undervoltage_now"] = int(vals["pi_undervoltage_now"])
+            a["pi_health_age_s"] = age
+            if abs(age) > PI_HEALTH_MAX_AGE_S:
+                errs.append("pi_health stale")
+        else:
+            errs.append("pi_health incomplete")
+    except OSError:
+        errs.append("pi_health unreadable")
+    src = {"ok": not errs}
+    if errs:
+        src["error"] = "; ".join(errs)
+    return src, a
+
+
+def s_node_b():
+    text = fetch(URL_NODE_B).decode("utf-8", "replace")
+    if "node_load1" not in text:
+        raise SrcError("bad data")
+    return {"ok": True}, None
+
+
+def s_vm():
+    if fetch(URL_VM, 65536).strip() != b"OK":
+        raise SrcError("bad data")
+    return {"ok": True}, None
+
+
+def cstate(item):
+    st = str(item.get("State", "")).lower()
+    health = str(item.get("Health", "")).lower()
+    if st == "running":
+        return "unhealthy" if health == "unhealthy" else "running"
+    return re.sub(r"[^a-z-]", "", st)[:20] or "missing"
+
+
+def docker_states():
+    rc, out = run([DOCKER, "compose", "-f", COMPOSE, "-p", "host", "ps", "-a", "--format", "json"], SRC_TIMEOUT)
+    if rc != 0:
+        raise SrcError("docker exit %d" % rc)
+    text = out.decode("utf-8", "replace").strip()
+    if text.startswith("["):
+        items = json.loads(text)
+    else:  # compose >= 2.21 prints one JSON object per line
+        items = [json.loads(line) for line in text.splitlines() if line.strip()]
+    states = {}
+    for it in items:
+        if isinstance(it, dict) and isinstance(it.get("Service"), str):
+            states[re.sub(r"[^A-Za-z0-9_.-]", "-", it["Service"])[:64]] = cstate(it)
+    return states
+
+
+def s_docker():
+    states = docker_states()
+    for svc in EXPECTED_SERVICES:
+        states.setdefault(svc, "missing")
+    return {"ok": True}, states
+
+
+def unit_state():
+    _, out = run([SYSTEMCTL, "--user", "is-active", "homelab-caller"], 5)
+    tok = out.decode("utf-8", "replace").strip()
+    if tok not in UNIT_STATES:
+        raise SrcError("bad systemctl output")
+    return tok
+
+
+def s_systemd():
+    return {"ok": True}, {"homelab-caller": unit_state()}
+
+
+def s_b():
+    rc, out = run([SSH] + SSH_OPTS + [B_TARGET, "status"], SRC_TIMEOUT, 65536)
+    if rc != 0:
+        raise SrcError("ssh exit %d" % rc)
+    obj = json.loads(out.decode("utf-8", "replace"))
+    if not isinstance(obj, dict):
+        raise SrcError("bad data")
+    return {"ok": True}, tidy(obj)
+
+
+def s_internet():
+    rc, out = run([CURL, "-s", "-o", "/dev/null", "-m", "5", "-w", "%{time_total}", URL_NET], SRC_TIMEOUT, 64)
+    txt = out.decode("ascii", "replace").strip()
+    if rc != 0:
+        raise SrcError("curl exit %d" % rc)
+    if not re.fullmatch(r"\d+(\.\d+)?", txt):
+        raise SrcError("bad data")
+    return {"ok": True, "rtt_ms": round(float(txt) * 1000, 1)}, None
+
+
+def status():
+    jobs = {"gatus": s_gatus, "node_a": s_node_a, "node_b": s_node_b, "vm": s_vm, "docker_a": s_docker,
+            "b": s_b, "systemd_a": s_systemd, "internet": s_internet}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(jobs)) as ex:
+        futs = {n: ex.submit(guarded, f) for n, f in jobs.items()}
+        res = {n: f.result() for n, f in futs.items()}
+    empty_a = {"mem_avail_mib": None, "disk_free_pct": None, "temp_c": None, "throttled_now": None,
+               "undervoltage_now": None, "load1": None, "pi_health_age_s": None}
+    b_src, b_data = res["b"]
+    doc = {
+        "ts": int(time.time()),
+        "sources": {n: res[n][0] for n in ("gatus", "node_a", "node_b", "vm", "docker_a", "b", "systemd_a")},
+        "gatus": res["gatus"][1] or {},
+        "containers_a": res["docker_a"][1] or {},
+        "units_a": res["systemd_a"][1] or {"homelab-caller": "unknown"},
+        "a": res["node_a"][1] or empty_a,
+        "b": b_data if b_src["ok"] else dict(b_src),
+        "internet": res["internet"][0],
+    }
+    emit(doc, 0)
+
+
+def svcstate(name):
+    """Print the current state of one restartable service; exit 1 (no output) if it cannot be determined."""
+    try:
+        state = unit_state() if name == "homelab-caller" else docker_states().get(name, "missing")
+    except (SrcError, ValueError):
+        sys.exit(1)
+    print(state)
+
+
+def relay():
+    """ssh to B's forced command relay-restart; pass B's JSON through. Exit 0/2 as B; 3 = ssh itself failed (no action)."""
+    try:
+        # ops-shell can take ~200 s: lock wait 60 + ffprobe 15 + compose recreate 120 (+ ssh setup)
+        rc, out = run([SSH] + SSH_OPTS + [B_TARGET, "relay-restart"], 240, 65536)
+    except SrcError as e:
+        emit({"ok": False, "error": str(e)}, 3 if str(e) == "exec failed" else 1)
+    if rc == 255:
+        emit({"ok": False, "error": "ssh failed"}, 3)
+    try:
+        obj = json.loads(out.decode("utf-8", "replace"))
+    except ValueError:
+        obj = None
+    if not isinstance(obj, dict):
+        emit({"ok": False, "error": "bad json from b", "rc": rc}, 1)
+    emit(tidy(obj), rc if rc in (0, 2) else 1)
+
+
+def append_row(path, row):
+    """Append one row the way alert_bridge/inbox_hook do: O_APPEND, flock LOCK_EX, one line, file 600, dir 700."""
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    data = (json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8")
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        while data:
+            data = data[os.write(fd, data):]
+    finally:
+        os.close(fd)
+
+
+def notify(kind):
+    prefix = "[ops] " if kind == "fallback" else "[AI] "
+    text = redact(clean(sys.stdin.buffer.read(4096).decode("utf-8", "replace"), 4096))
+    body = text[:400 - len(prefix)].rstrip()
+    if not body:
+        emit({"refused": "empty_message"}, 2)
+    msg = prefix + body
+    now = time.time()
+    try:
+        if kind == "fyi":
+            append_row(INBOX + "/fyi.jsonl", {"t": now, "text": msg})
+        else:
+            append_row(INBOX + "/events.jsonl", {
+                "t": now, "event": "Notification", "session": "ops:" + str(uuid.uuid4()),
+                "cwd": "/homelab/ops", "transcript": None, "account": "homelab", "kind": "alert", "message": msg})
+    except OSError:
+        emit({"ok": False, "error": "inbox write failed"}, 1)
+    emit({"ok": True, "queued": kind, "chars": len(msg)}, 0)
+
+
+def main():
+    mode = sys.argv[1]
+    if mode == "status":
+        status()
+    elif mode == "svcstate":
+        svcstate(sys.argv[2])
+    elif mode == "relay":
+        relay()
+    elif mode == "notify":
+        notify(sys.argv[2])
+    else:
+        sys.exit(1)
+
+
+main()
+PYEOF
+
+# pyrun MODE [ARG]: runs the python half; stdout -> $OUT, exit status -> $RC. stdin is passed through.
+OUT= RC=0
+pyrun() {
+  OUT=$(OPSRUN_HOME=$HOME_DIR OPSRUN_XDG=$XDG_DIR OPSRUN_DOCKER=$DOCKER OPSRUN_SYSTEMCTL=$SYSTEMCTL \
+    OPSRUN_SSH=$SSH OPSRUN_CURL=$CURL OPSRUN_COMPOSE=$COMPOSE_FILE "$PY" -I -c "$PYSRC" "$@" 2>/dev/null)
+  RC=$?
+}
+# print_out: print $OUT as the one JSON line (or a generic error if python produced nothing)
+print_out() {
+  if [[ -z $OUT ]]; then
+    printf '{"ok":false,"error":"internal"}\n'
+    ((RC == 0 || RC == 2)) && RC=1
+  else
+    printf '%s\n' "$OUT"
+  fi
+}
+
+# ---- rate limits: one timestamp per line in $STATE/rate.<key>, check + append under one flock ----
+STATE_READY=0
+init_state() {
+  ((STATE_READY)) && return 0
+  [[ -d $STATE ]] || "$MKDIR" -p -m 700 "$STATE" || return 1
+  [[ -d $STATE && ! -L $STATE && -O $STATE ]] || return 1
+  STATE_READY=1
+}
+
+RATE_STAMP=
+# rate_take KEY LIMIT WINDOW_SECONDS -> 0 slot taken (RATE_STAMP set), 1 limit reached, 2 error
+rate_take() {
+  local key=$1 limit=$2 window=$3 now t f=$STATE/rate.$1
+  local -a kept=()
+  init_state || return 2
+  now=$("$DATE" +%s) || return 2
+  [[ $now =~ ^[0-9]{1,12}$ ]] || return 2
+  {
+    "$FLOCK" -x -w 10 9 || return 2
+    if [[ -f $f ]]; then
+      while IFS= read -r t; do
+        [[ $t =~ ^[0-9]{1,12}$ ]] || continue
+        # a stamp from the future (clock stepped back) still counts: the limit stays conservative
+        ((now - t < window)) && kept+=("$t")
+      done <"$f"
+    fi
+    ((${#kept[@]} >= limit)) && return 1
+    kept+=("$now")
+    printf '%s\n' "${kept[@]}" >"$f" || return 2
+  } 9>"$STATE/lock"
+  local rc=$?
+  ((rc == 0)) && RATE_STAMP=$now
+  return $rc
+}
+
+# rate_refund KEY: give back the slot of the last rate_take (the action did not happen)
+rate_refund() {
+  local f=$STATE/rate.$1 t dropped=0
+  local -a kept=()
+  [[ -n $RATE_STAMP && -f $f ]] || return 0
+  {
+    "$FLOCK" -x -w 10 9 || return 1
+    while IFS= read -r t; do
+      if ((!dropped)) && [[ $t == "$RATE_STAMP" ]]; then dropped=1; continue; fi
+      kept+=("$t")
+    done <"$f"
+    if ((${#kept[@]})); then printf '%s\n' "${kept[@]}" >"$f"; else : >"$f"; fi
+  } 9>"$STATE/lock"
+}
+
+take_or_exit() { # take_or_exit KEY LIMIT WINDOW
+  rate_take "$@"
+  case $? in
+    0) return 0 ;;
+    1) refuse rate_limited ;;
+    *) fail state_error ;;
+  esac
+}
+
+# ---- verbs ----
+do_restart() {
+  local svc=$1 rc
+  pyrun svcstate "$svc" </dev/null
+  [[ $RC -eq 0 && $OUT =~ ^[a-z-]{1,20}$ ]] || fail state_unavailable
+  case $OUT in running | active) refuse healthy ;; esac
+  take_or_exit "restart.$svc" 3 3600
+  if [[ $svc == homelab-caller ]]; then
+    "$TIMEOUT" -k 5 60 "$SYSTEMCTL" --user restart homelab-caller </dev/null >/dev/null 2>&1
+  else
+    "$TIMEOUT" -k 5 120 "$SETSID" -w "$DOCKER" compose -f "$COMPOSE_FILE" -p host restart "$svc" </dev/null >/dev/null 2>&1
+  fi
+  rc=$?
+  if ((rc != 0)); then
+    printf '{"ok":false,"error":"restart_failed","service":"%s","rc":%d}\n' "$svc" "$rc"
+    exit 1
+  fi
+  printf '{"ok":true,"restarted":"%s"}\n' "$svc"
+}
+
+do_relay() {
+  take_or_exit relay-restart 3 3600
+  pyrun relay </dev/null
+  case $RC in
+    2) rate_refund relay-restart ;;                # B refused (healthy/busy/frozen): nothing was restarted
+    3) rate_refund relay-restart; RC=1 ;;          # ssh could not reach B: nothing was restarted
+  esac
+  print_out
+  exit "$RC"
+}
+
+do_notify() {
+  local kind=$1 limit=6
+  [[ $kind == fyi ]] && limit=20
+  take_or_exit "notify.$kind" "$limit" 86400
+  pyrun notify "$kind"
+  ((RC == 0)) || rate_refund "notify.$kind"
+  print_out
+  exit "$RC"
+}
+
+case ${1-} in
+  status)
+    (($# == 1)) || refuse bad_args
+    pyrun status </dev/null
+    print_out
+    exit "$RC"
+    ;;
+  restart)
+    (($# == 2)) || refuse bad_args
+    case $2 in
+      gatus | alert-bridge | homelab-caller) do_restart "$2" ;;
+      *) refuse bad_service ;;
+    esac
+    ;;
+  relay-restart)
+    (($# == 1)) || refuse bad_args
+    do_relay
+    ;;
+  notify)
+    (($# == 2)) || refuse bad_args
+    case $2 in
+      fyi | page | fallback) do_notify "$2" ;;
+      *) refuse bad_kind ;;
+    esac
+    ;;
+  *) refuse unknown_verb ;;
+esac

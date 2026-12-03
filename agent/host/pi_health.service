@@ -1,0 +1,8 @@
+# systemd USER unit. Install: copy or link both pi_health.* files into ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now pi_health.timer
+[Unit]
+Description=Write Pi A health metrics (throttling, core volts, SD writes) for node-exporter's textfile collector
+
+[Service]
+Type=oneshot
+ExecStart=/home/earth/homelab/host/pi_health.sh

@@ -1,0 +1,47 @@
+{
+ "runs": [
+  {
+   "run": "results/20261202-121541-calibration",
+   "mode": "calibrate",
+   "arm": "",
+   "block": "1",
+   "seconds": 576
+  },
+  {
+   "run": "results/20261202-123004-arm-baseline-b1",
+   "mode": "arm",
+   "arm": "baseline",
+   "block": "1",
+   "seconds": 5588
+  },
+  {
+   "run": "results/20261202-141722-arm-agent-b1",
+   "mode": "arm",
+   "arm": "agent",
+   "block": "1",
+   "seconds": 5626
+  },
+  {
+   "run": "results/20261202-163052-arm-agent-b2",
+   "mode": "arm",
+   "arm": "agent",
+   "block": "2",
+   "seconds": 5280
+  },
+  {
+   "run": "results/20261202-175900-arm-baseline-b2",
+   "mode": "arm",
+   "arm": "baseline",
+   "block": "2",
+   "seconds": 5874
+  },
+  {
+   "run": "results/20261203-100154-power-agent",
+   "mode": "power_resume",
+   "arm": "",
+   "block": "1",
+   "seconds": 792
+  }
+ ],
+ "total_s": 23736
+}

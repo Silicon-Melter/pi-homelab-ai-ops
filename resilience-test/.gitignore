@@ -1,0 +1,13 @@
+results/**/frames/
+results/**/*.bin
+results/**/.cursor_*
+results/**/latest.json
+results/**/control.json
+results/**/STOP
+results/POWER_PENDING
+*.mp4
+*.jpg
+*.png
+*.h264
+__pycache__/
+ABORT

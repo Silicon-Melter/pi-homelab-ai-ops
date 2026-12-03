@@ -1,0 +1,131 @@
+# Host A (raspberrypi): Gatus watches B (retina-edge) and the camera feed. Alerts go
+# Gatus -> alert-bridge -> claude-caller inbox (Telegram text after 2 min, phone call after 15 min unless "ok").
+# Secrets live in gatus.env (copy gatus.env.example, chmod 600; git-ignored).
+# Run: cd host && docker compose up -d
+# Compose expands dollar signs in this file, so a literal one is written as two (see the alive service).
+services:
+  gatus:
+    # Exact pin. Push-based external endpoints exist since v5.9.0 and the heartbeat (dead-man's switch) since v5.21.0.
+    # Multi-arch incl. linux/arm64.
+    image: twinproduction/gatus:v5.38.0
+    restart: unless-stopped
+    depends_on:
+      - alert-bridge
+    ports:
+      - "8080:8080" # dashboard, /health, and the push API for B's cam_probe.sh
+    env_file: gatus.env
+    volumes:
+      - ./gatus/config.yaml:/config/config.yaml:ro
+      - ./data/gatus:/data # sqlite history + "alert already sent" state survive restarts and power cuts
+    mem_limit: 128m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Receives Gatus's custom alerts (POST /alert) and appends them to claude-caller's inbox. Compose network only.
+  alert-bridge:
+    # python:3.13.18-alpine3.24 (Docker Hub, 2026-11-12). Multi-arch incl. linux/arm64.
+    image: python:3.13.18-alpine3.24
+    command: ["python", "/app/alert_bridge.py"]
+    user: "1000:1000" # the inbox directory is mode 700 and owned by this uid
+    restart: unless-stopped
+    volumes:
+      - ./alert-bridge/alert_bridge.py:/app/alert_bridge.py:ro
+      - /home/earth/claude-caller/inbox:/inbox # must exist already; rows go to /inbox/events.jsonl
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    mem_limit: 64m
+    cpus: 0.2
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # A's dead-man's switch: while A's Gatus answers /health, ping the healthchecks.io check "retina-pi alive" every
+  # minute. If A or its Gatus dies, the pings stop and healthchecks.io alerts (its own Telegram integration).
+  # HC_ALIVE_URL comes from gatus.env; empty means no ping. The URL is a secret: stderr of that curl is discarded.
+  alive:
+    # curlimages/curl 8.23.0 (Docker Hub, 2026-10-28). Multi-arch incl. linux/arm64.
+    image: curlimages/curl:8.23.0
+    restart: unless-stopped
+    env_file: gatus.env
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          if curl -fsS -m 5 -o /dev/null http://gatus:8080/health; then
+            if [ -n "$$HC_ALIVE_URL" ]; then
+              curl -fsS -m 10 --retry 2 -o /dev/null "$$HC_ALIVE_URL" 2>/dev/null || echo "alive ping failed"
+            fi
+          else
+            echo "gatus /health not answering"
+          fi
+          sleep 60
+        done
+    mem_limit: 32m
+    cpus: 0.1
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Time-series store for the ops agent: PromQL over HTTP at 127.0.0.1:8428 (loopback only).
+  # Scrapes node-exporter on A and B, Gatus and itself (vm/scrape.yaml). Host network, because B is reached over
+  # Tailscale and the other targets listen on loopback. Data is on the SD card (./data/vm): roughly 4000 series
+  # for 30 days, an estimated 0.2-0.4 GB. -memory.allowedBytes caps the caches; -search.maxMemoryPerQuery rejects
+  # a heavy query instead of letting it hit mem_limit.
+  victoriametrics:
+    # victoria-metrics v1.157.0 (Docker Hub, 2026-11-23). Multi-arch incl. linux/arm64.
+    image: victoriametrics/victoria-metrics:v1.157.0
+    network_mode: host
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=30d
+      - -promscrape.config=/etc/vm/scrape.yaml
+      - -httpListenAddr=127.0.0.1:8428
+      - -memory.allowedBytes=160MiB
+      - -search.maxMemoryPerQuery=64MiB
+    restart: unless-stopped
+    volumes:
+      - ./data/vm:/storage
+      - ./vm/scrape.yaml:/etc/vm/scrape.yaml:ro
+    mem_limit: 384m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Host metrics of A on 127.0.0.1:9100 (CPU, memory, disk, temperature, network) plus the textfile collector,
+  # which serves host/metrics/*.prom (pi_health.sh writes pi_health.prom there).
+  node-exporter:
+    # prom/node-exporter v1.13.1 (Docker Hub, 2026-11-19; fixes a textfile collector panic in v1.13.0). Multi-arch incl. linux/arm64.
+    image: prom/node-exporter:v1.13.1
+    network_mode: host
+    pid: host
+    # /home/earth is mode 700, so the default user (nobody) could not read the textfile directory below it.
+    user: "1000:1000"
+    command:
+      - --web.listen-address=127.0.0.1:9100
+      - --path.rootfs=/host
+      - --collector.textfile.directory=/host/home/earth/homelab/host/metrics
+    restart: unless-stopped
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 64m
+    cpus: 0.25
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

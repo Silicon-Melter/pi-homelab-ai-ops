@@ -1,0 +1,38 @@
+# Secrets (this repo will be published). Last match wins, so the example negations stay last.
+*.env
+*.env.*
+.env*
+*~
+*.swp
+*.swo
+*.bak
+id_*
+*.key
+*.pem
+*.session
+*token*
+!*.env.example
+
+# Camera frames, recordings and databases (PDPA: never commit). `git add -f` only for a deliberate, scrubbed chart.
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.mkv
+*.ts
+*.h264
+*.h265
+*.db
+*.sqlite
+*.sqlite3
+**/frigate/media/
+**/recordings/
+**/clips/
+
+# Runtime state, anchored to where it is written (results/ raw data must stay publishable).
+/host/data/
+/host/metrics/
+/edge/logs/
+.claude/
+__pycache__/
+*.prom

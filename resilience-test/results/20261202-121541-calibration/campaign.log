@@ -1,0 +1,54 @@
+[2026-12-02 12:15:41] calibration run: results/20261202-121541-calibration (the agent is switched off during calibration)
+[2026-12-02 12:16:13] precheck: healthy
+[2026-12-02 12:16:13] + start sampler -> results/20261202-121541-calibration/samples.jsonl (every 20s)
+[2026-12-02 12:16:18] + systemctl stop retina-ops-tick.timer
+[2026-12-02 12:16:18] + install /run/user/1000/systemd/user/homelab-caller.service.d/zz-retina-chaos.conf : [Service] Environment=CALL_AFTER_MIN=1440 (texts still go out; calls after 24 h)
+[2026-12-02 12:16:18] + [user earth] systemctl --user daemon-reload
+[2026-12-02 12:16:18] + [user earth] systemctl --user restart homelab-caller.service
+[2026-12-02 12:16:22] drop-in verified: the running pager has CALL_AFTER_MIN=1440
+[2026-12-02 12:16:22] --- A: offline self-test of the classifier, scorer and aggregator
+[2026-12-02 12:16:23] selftest: pass
+[2026-12-02 12:16:23] --- B: 120 s healthy sampling (A1/S5: zero not-fresh samples required)
+[2026-12-02 12:18:23] --- B2: iptables add/cleanup self-test on dummy port 65000 (A1/S5)
+[2026-12-02 12:18:23] + iptables -w 5 -I OUTPUT -p tcp -d 100.64.0.2 --dport 65000 -m comment --comment retina-chaos -j REJECT --reject-with tcp-reset
+[2026-12-02 12:18:23] + iptables -w 5 -I DOCKER-USER -p tcp -d 100.64.0.2 --dport 65000 -m comment --comment retina-chaos -j REJECT --reject-with tcp-reset
+[2026-12-02 12:18:23] + iptables -w 5 -I OUTPUT -p tcp -d 192.168.0.20 --dport 65000 -m comment --comment retina-chaos -j REJECT --reject-with tcp-reset
+[2026-12-02 12:18:23] + iptables -w 5 -I DOCKER-USER -p tcp -d 192.168.0.20 --dport 65000 -m comment --comment retina-chaos -j REJECT --reject-with tcp-reset
+[2026-12-02 12:18:23] + iptables -w 5 -D OUTPUT -d 192.168.0.20/32 -p tcp -m tcp --dport 65000 -m comment --comment retina-chaos -j REJECT --reject-with tcp-reset
+[2026-12-02 12:18:23] + iptables -w 5 -D OUTPUT -d 100.64.0.2/32 -p tcp -m tcp --dport 65000 -m comment --comment retina-chaos -j REJECT --reject-with tcp-reset
+[2026-12-02 12:18:23] + iptables -w 5 -D DOCKER-USER -d 192.168.0.20/32 -p tcp -m tcp --dport 65000 -m comment --comment retina-chaos -j REJECT --reject-with tcp-reset
+[2026-12-02 12:18:23] + iptables -w 5 -D DOCKER-USER -d 100.64.0.2/32 -p tcp -m tcp --dport 65000 -m comment --comment retina-chaos -j REJECT --reject-with tcp-reset
+[2026-12-02 12:18:23] removed 4 retina-chaos iptables rule(s)
+[2026-12-02 12:18:23] iptables self-test: pass (4 added, 0 left)
+[2026-12-02 12:18:23] --- C: relay stopped (expect: 'down' within 40 s; watchdog restart within ~150 s)
+[2026-12-02 12:18:23] + [B] dead-man 'relay' (relay.1796188703488539765): after 540s, if still armed -> docker start retina-edge-mediamtx-1
+[2026-12-02 12:18:24] + [B] docker stop retina-edge-mediamtx-1
+[2026-12-02 12:18:37] detection latency (stop): 12s
+[2026-12-02 12:20:05] watchdog restarted the relay after: 102s
+[2026-12-02 12:20:44] two consecutive fresh samples before the restore step (live TTR in score.md)
+[2026-12-02 12:20:46] sampler shows 'ok' (after the restore step): 2s
+[2026-12-02 12:20:52] verify: all healthy
+[2026-12-02 12:20:52] dead-man 'relay' on B cancelled
+[2026-12-02 12:21:52] --- D: relay paused 90 s (expect: 'down' within 40 s; 'ok' within 90 s of unpause)
+[2026-12-02 12:21:52] + [B] dead-man 'relay' (relay.1796188912975809181): after 540s, if still armed -> docker unpause retina-edge-mediamtx-1
+[2026-12-02 12:21:53] + [B] docker pause retina-edge-mediamtx-1
+[2026-12-02 12:22:08] detection latency (pause): 15s
+[2026-12-02 12:23:23] + [B] docker unpause retina-edge-mediamtx-1
+[2026-12-02 12:23:44] sampler saw 'ok' again after: 20s
+[2026-12-02 12:23:51] verify: all healthy
+[2026-12-02 12:23:51] dead-man 'relay' on B cancelled
+[2026-12-02 12:23:51] --- E: one FYI row -> expect 'Sent 1 FYI' in the pager log (you will receive one Telegram text)
+[2026-12-02 12:24:06] FYI detection: pass (15s)
+[2026-12-02 12:25:06] healthy phase: 0/6 samples not fresh
+[2026-12-02 12:25:06] calibration finished - see results/20261202-121541-calibration/calibration.json and results/20261202-121541-calibration/score.md (live TTR of the watchdog is in the score table)
+[2026-12-02 12:25:06] ---------------- cleanup
+[2026-12-02 12:25:06] + remove the pager drop-in (runtime and persistent locations) and restart the pager
+[2026-12-02 12:25:06] + [user earth] systemctl --user daemon-reload
+[2026-12-02 12:25:06] + [user earth] systemctl --user restart homelab-caller.service
+[2026-12-02 12:25:09] drop-in removed: pager active, CALL_AFTER_MIN back to 'unset'
+[2026-12-02 12:25:09] + systemctl start retina-ops-tick.timer
+[2026-12-02 12:25:10] ops timer back to its steady state (active)
+[2026-12-02 12:25:16] final check: system healthy
+[2026-12-02 12:25:16] + stop sampler (pid 757420)
+[2026-12-02 12:25:17] score written: results/20261202-121541-calibration/score.md
+[2026-12-02 12:25:17] done (exit 0, wall 9 min); results in results/20261202-121541-calibration

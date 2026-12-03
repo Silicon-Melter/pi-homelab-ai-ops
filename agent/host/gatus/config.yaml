@@ -1,0 +1,83 @@
+# Gatus on A (raspberrypi). The dollar-brace values below come from gatus.env: Gatus expands environment
+# variables in the whole file, comments included, so keep dollar signs out of comments.
+#
+# Keys of the entries below (group_name): edge_ssh, edge_rtsp, edge_cam1, host_internet.
+
+storage:
+  type: sqlite
+  path: /data/gatus.db
+
+# Expose Prometheus metrics at /metrics on the web port; victoriametrics scrapes them (host/vm/scrape.yaml).
+metrics: true
+
+# Alerts: Gatus POSTs JSON to alert-bridge (host/alert-bridge), which writes claude-caller's inbox.
+# TRIGGERED -> a waiting item (Telegram text after 2 min, phone call after 15 min unless the owner replies "ok");
+# RESOLVED -> clears it. Gatus pastes the values into the body as plain text without JSON-escaping, apart from
+# double quotes in [RESULT_ERRORS]; the descriptions below are fixed strings without quotes or backslashes.
+# Placeholders and the custom provider keys: Gatus v5.38.0 README, "Configuring custom alerts".
+# [ALERT_TRIGGERED_OR_RESOLVED] is TRIGGERED or RESOLVED unless remapped under alerting.custom.placeholders.
+alerting:
+  custom:
+    url: "http://alert-bridge:8099/alert"
+    method: "POST"
+    headers:
+      Content-Type: "application/json"
+    body: |
+      {"group": "[ENDPOINT_GROUP]", "name": "[ENDPOINT_NAME]", "status": "[ALERT_TRIGGERED_OR_RESOLVED]", "description": "[ALERT_DESCRIPTION]", "errors": "[RESULT_ERRORS]"}
+
+endpoints:
+  # B reachable at all (TCP connect to sshd; it does not log in).
+  - name: ssh
+    group: edge
+    url: "tcp://${EDGE_HOST}:22"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+    alerts:
+      - type: custom
+        failure-threshold: 2
+        success-threshold: 1
+        send-on-resolved: true
+        description: "B (retina-edge) SSH unreachable: host or network down"
+
+  # B's RTSP relay (mediamtx) accepting connections.
+  - name: rtsp
+    group: edge
+    url: "tcp://${EDGE_HOST}:8554"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+    alerts:
+      - type: custom
+        failure-threshold: 2
+        success-threshold: 1
+        send-on-resolved: true
+        description: "B RTSP relay (port 8554) not accepting connections"
+
+  # Reachability of the internet from A. Dashboard only: no alert, because claude-caller needs the internet to text or call.
+  # Redirects are not followed so the check does not depend on DNS (1.1.1.1 answers its root with a 301).
+  - name: internet
+    group: host
+    url: "https://1.1.1.1"
+    interval: 5m
+    client:
+      ignore-redirect: true
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] < 400"
+
+# Pushed by B every minute (cam_probe.sh): does the camera stream work, as seen from B?
+# The camera's IP is deliberately not in this file; it moves, and B's probe covers it.
+# Push: POST /api/v1/endpoints/edge_cam1/external?success=true|false&error=...  with  Authorization: Bearer <token>
+external-endpoints:
+  - name: cam1
+    group: edge
+    token: "${GATUS_PUSH_TOKEN}"
+    heartbeat:
+      interval: 3m # no push for 3m counts as one failure per tick; two in a row (failure-threshold) alert
+    alerts:
+      - type: custom
+        failure-threshold: 2
+        success-threshold: 1
+        send-on-resolved: true
+        description: "Camera feed (cam1) bad, or B stopped reporting"

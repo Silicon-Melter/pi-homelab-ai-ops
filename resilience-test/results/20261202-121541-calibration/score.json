@@ -1,0 +1,96 @@
+{
+ "run_dir": "results/20261202-121541-calibration",
+ "mode": "calibration",
+ "arm": null,
+ "seed": 20261201,
+ "block": null,
+ "scenarios": [
+  {
+   "idx": 901,
+   "scenario": "relay_stop",
+   "status": "done",
+   "reason": null,
+   "cap_s": 150,
+   "relay_breaking": true,
+   "recovery_metric": "relay",
+   "page_policy": "allowed",
+   "real_fault": true,
+   "inject_t": 1796188705.3549378,
+   "epoch_mod_120": 23,
+   "watchdog_next_s_assumed": 97,
+   "tick_next_s": "",
+   "tick_last_s": "",
+   "fault_observed": true,
+   "recovered_by_system": true,
+   "ttr_s": 110.1,
+   "censored": false,
+   "first_bad_t": 1796188714.93,
+   "first_good_t": 1796188815.467,
+   "relay_unavail_s": 100.5,
+   "relay_unknown_samples": 0,
+   "pages_timely": [
+    {
+     "t": 97.9,
+     "by": "gatus"
+    }
+   ],
+   "pages_late": 1,
+   "fyi_rows": 0,
+   "texts_sent": 0,
+   "page_ok": true,
+   "agent_actions": [],
+   "agent_acted": false,
+   "agent_state_acted": false,
+   "hub_reader_drops_while_fresh": 0
+  },
+  {
+   "idx": 902,
+   "scenario": "relay_pause",
+   "status": "done",
+   "reason": null,
+   "cap_s": 90,
+   "relay_breaking": true,
+   "recovery_metric": "relay",
+   "page_policy": "allowed",
+   "real_fault": true,
+   "inject_t": 1796188913.8815484,
+   "epoch_mod_120": 112,
+   "watchdog_next_s_assumed": 8,
+   "tick_next_s": "",
+   "tick_last_s": "",
+   "fault_observed": true,
+   "recovered_by_system": false,
+   "ttr_s": 89.3,
+   "censored": true,
+   "first_bad_t": 1796188916.395,
+   "first_good_t": null,
+   "relay_unavail_s": 101.2,
+   "relay_unknown_samples": 0,
+   "pages_timely": [
+    {
+     "t": 83.6,
+     "by": "gatus"
+    }
+   ],
+   "pages_late": 0,
+   "fyi_rows": 1,
+   "texts_sent": 0,
+   "page_ok": true,
+   "agent_actions": [],
+   "agent_acted": false,
+   "agent_state_acted": false,
+   "hub_reader_drops_while_fresh": 8
+  }
+ ],
+ "control_windows": [],
+ "must_never": [],
+ "warnings": [],
+ "n_samples": 27,
+ "n_unknown_relay": 0,
+ "rules": [
+  "prereg.md",
+  "amendment-A1.md"
+ ],
+ "aborted": false,
+ "abort_reason": null
+}
