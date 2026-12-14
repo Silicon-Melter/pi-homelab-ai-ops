@@ -9,7 +9,9 @@ monitoring and paging. It made no harmful change and raised no false alert, fixe
 left broken, and got the alert through in 7 of 8 required cases against 4 of 8 without it. The test also found a real
 flaw in the agent's design. The 16 model calls cost $0.40. Full write-up: **[REPORT.md](REPORT.md)**.
 
-![The whole setup: two Raspberry Pis, the IP camera and the switch](docs/img/hardware-overview.jpg)
+![Inside the roadside box: the two Raspberry Pi 5s on the network switch (top right), the router below them; the IP camera mounts outside](docs/img/hardware-overview.jpg)
+
+*Inside the box: the two Raspberry Pi 5s sit on the network switch (top right). The silver-topped box on the left is an NVIDIA Jetson Thor for other RETINA work; this setup does not use it.*
 
 ## The idea in one picture
 

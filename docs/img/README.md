@@ -1,17 +1,14 @@
 # Photos and screenshots
 
-Every image here is a placeholder. Replace each one with a real photo **under the same file name**, so the links in
-`README.md` and `REPORT.md` keep working. Landscape, about 1600 × 900, JPEG.
+Real photos of the setup, checked against the list below, metadata removed. To replace one, keep the same file name
+so the links in `README.md` keep working.
 
 | File | Shot | Used in |
 | --- | --- | --- |
-| `hardware-overview.jpg` | Both Raspberry Pis, the camera and the switch in one frame, cables visible | README (top), LinkedIn |
+| `hardware-overview.jpg` | Inside the box: both Raspberry Pis on the switch, from above (the Jetson Thor on the left is not part of this setup) | README (top) |
 | `control-pi.jpg` | The control Pi (A): microSD card, no USB stick | README (Hardware) |
 | `edge-pi.jpg` | The edge Pi (B) with its USB boot stick | README (Hardware) |
 | `camera.jpg` | The IP camera, photographed from the outside | README (Hardware) |
-| `power-cut.jpg` | A hand pulling the control Pi's power plug | REPORT (Power cut), LinkedIn |
-| `agent-alert-screenshot.jpg` | Phone screenshot of an `[AI] …` FYI text from the agent | REPORT (What it means), LinkedIn |
-| `gatus-dashboard.jpg` | The Gatus dashboard with every check green | REPORT (The system) |
 
 ## Privacy checklist (PDPA): check every image before you commit it
 
