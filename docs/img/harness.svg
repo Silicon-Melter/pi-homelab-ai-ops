@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" role="img" aria-labelledby="t d">
+<title id="t">The homelab harness</title>
+<desc id="d">Two Raspberry Pis. The control Pi runs an AI ops agent that reads status, asks Claude to pick one of five actions, has code check it, then acts; and plain alerting from an uptime monitor through an alert bridge to a pager. The edge Pi relays the IP camera to an off-site hub and runs a camera watchdog and a locked-down SSH shell.</desc>
+<style>
+.bg{fill:#f7f8fa}.pi{fill:#ffffff;stroke:#b8c0c9}.band{fill:#eef3fb}.band2{fill:#f1f3f5}
+.box{fill:#ffffff;stroke:#8f9aa6}.ai{fill:#e3ecfb;stroke:#1f5fbf}.ext{fill:#f7f8fa;stroke:#8f9aa6;stroke-dasharray:4 3}
+.h{fill:#1d2329;font-size:15px;font-weight:700}.l{fill:#1f5fbf;font-size:11.5px;font-weight:700;letter-spacing:.04em}.l2{fill:#5b6570;font-size:11.5px;font-weight:700;letter-spacing:.04em}
+.b{fill:#1d2329;font-size:13px;font-weight:650}.s{fill:#4e5862;font-size:11.5px}.a{stroke:#5b6570;stroke-width:1.6;fill:none}.aa{stroke:#1f5fbf;stroke-width:1.8;fill:none}.ad{stroke:#8f9aa6;stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.al{fill:#4e5862;font-size:11px}.alb{fill:#1f5fbf;font-size:11px;font-weight:650}
+.hd{fill:#5b6570}.hda{fill:#1f5fbf}
+@media (prefers-color-scheme:dark){.bg{fill:#1b1e22}.pi{fill:#22262b;stroke:#4a5058}.band{fill:#1f2a3a}.band2{fill:#262a30}
+.box{fill:#2a2f35;stroke:#5f6872}.ai{fill:#243650;stroke:#82b1ff}.ext{fill:#1b1e22;stroke:#5f6872}
+.h,.b{fill:#e6e9ec}.s,.al{fill:#aeb6be}.l,.alb{fill:#82b1ff}.l2{fill:#9aa3ad}.a{stroke:#9aa3ad}.aa{stroke:#82b1ff}.ad{stroke:#6b747e}.hd{fill:#9aa3ad}.hda{fill:#82b1ff}}
+</style>
+<defs>
+<marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="hd" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="hda" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect class="bg" width="960" height="600"/>
+<g>
+
+<!-- Control Pi -->
+<rect class="pi" x="16" y="16" width="612" height="410" rx="12"/>
+<text class="h" x="34" y="44">Control Pi (A) · watches everything</text>
+
+<rect class="band" x="30" y="58" width="584" height="160" rx="8"/>
+<text class="l" x="44" y="80">LAYER 3 · AI OPS AGENT · EVERY 2 MIN</text>
+<rect class="box" x="44" y="94" width="122" height="82" rx="6"/>
+<text class="b" x="56" y="117">Read status</text><text class="s" x="56" y="136">both Pis, monitor,</text><text class="s" x="56" y="151">containers, logs</text><text class="s" x="56" y="166">own Linux user</text>
+<rect class="ai" x="190" y="94" width="130" height="82" rx="6"/>
+<text class="b" x="202" y="117">Claude Sonnet</text><text class="s" x="202" y="136">no tools</text><text class="s" x="202" y="151">picks 1 of 5 actions</text><text class="s" x="202" y="166">+ text me or not</text>
+<rect class="box" x="344" y="94" width="122" height="82" rx="6"/>
+<text class="b" x="356" y="117">Code checks</text><text class="s" x="356" y="136">is it down now?</text><text class="s" x="356" y="151">≤ 3 restarts / hour</text><text class="s" x="356" y="166">demo freeze?</text>
+<rect class="box" x="490" y="94" width="110" height="82" rx="6"/>
+<text class="b" x="502" y="117">Act</text><text class="s" x="502" y="136">fixed commands</text><text class="s" x="502" y="151">only, no free</text><text class="s" x="502" y="166">arguments</text>
+<path class="aa" d="M166 135H188" marker-end="url(#ma)"/><path class="aa" d="M320 135H342" marker-end="url(#ma)"/><path class="aa" d="M466 135H488" marker-end="url(#ma)"/>
+<text class="s" x="44" y="204">Claude's 5 choices: do nothing, or restart the monitor, the alert bridge, the pager or the relay</text>
+
+<rect class="band2" x="30" y="230" width="584" height="150" rx="8"/>
+<text class="l2" x="44" y="252">LAYER 2 · ALERTS WITHOUT AI</text>
+<rect class="box" x="44" y="266" width="150" height="62" rx="6"/>
+<text class="b" x="56" y="289">Uptime monitor</text><text class="s" x="56" y="308">Gatus watches relay,</text><text class="s" x="56" y="322">camera and services</text>
+<rect class="box" x="236" y="266" width="140" height="62" rx="6"/>
+<text class="b" x="248" y="289">Alert bridge</text><text class="s" x="248" y="308">turns failures</text><text class="s" x="248" y="322">into pages</text>
+<rect class="box" x="418" y="266" width="182" height="62" rx="6"/>
+<text class="b" x="430" y="289">Pager</text><text class="s" x="430" y="308">Telegram text at 2 min</text><text class="s" x="430" y="322">phone call at 15 min</text>
+<path class="a" d="M194 297H234" marker-end="url(#m)"/><path class="a" d="M376 297H416" marker-end="url(#m)"/>
+<rect class="box" x="44" y="340" width="150" height="30" rx="6"/><text class="s" x="56" y="359">Metrics (VictoriaMetrics)</text>
+<text class="s" x="236" y="359">The agent's restarts land here ↑</text>
+<path class="aa" d="M590 176V264" marker-end="url(#ma)"/><text class="alb" x="582" y="256" text-anchor="end">restart or [AI] text</text>
+
+<text class="l2" x="34" y="410">LAYER 0 · RESTART POLICIES (DOCKER, SYSTEMD) ON BOTH PIS</text>
+
+<!-- Edge Pi -->
+<rect class="pi" x="656" y="88" width="288" height="380" rx="12"/>
+<text class="h" x="674" y="116">Edge Pi (B)</text>
+<rect class="box" x="672" y="138" width="256" height="62" rx="6"/>
+<text class="b" x="684" y="161">Relay (MediaMTX)</text><text class="s" x="684" y="180">one connection to the camera,</text><text class="s" x="684" y="194">passed on to the hub</text>
+<rect class="band2" x="672" y="218" width="256" height="104" rx="8"/>
+<text class="l2" x="684" y="240">LAYER 1 · CAMERA WATCHDOG</text>
+<text class="s" x="684" y="260">every 2 min, no AI:</text><text class="s" x="684" y="276">· starts a stopped relay</text><text class="s" x="684" y="292">· finds the camera by its MAC</text><text class="s" x="684" y="308">  when the router moves it</text>
+<rect class="box" x="672" y="340" width="256" height="112" rx="6"/>
+<text class="b" x="684" y="363">Locked SSH shell</text><text class="s" x="684" y="382">one key, two commands only:</text><text class="s" x="684" y="398">· status</text><text class="s" x="684" y="414">· restart relay, only if its own</text><text class="s" x="684" y="430">  check has failed for 3 min</text><text class="s" x="684" y="444">  and no restart in 10 min</text>
+<path class="aa" d="M600 120C635 120 640 372 670 372" marker-end="url(#ma)"/><text class="alb" x="630" y="404">SSH</text>
+<rect class="ext" x="690" y="16" width="122" height="52" rx="6"/><text class="b" x="702" y="38">IP camera</text><text class="s" x="702" y="56">720p, ~1 Mbit/s</text>
+<rect class="ext" x="826" y="16" width="118" height="52" rx="6"/><text class="b" x="838" y="38">Off-site hub</text><text class="s" x="838" y="56">private VPN</text>
+<path class="a" d="M790 68V136" marker-end="url(#m)"/><path class="a" d="M900 136V70" marker-end="url(#m)"/>
+
+<!-- Outside -->
+<rect class="ext" x="418" y="462" width="182" height="58" rx="6"/><text class="b" x="430" y="485">My phone</text><text class="s" x="430" y="503">texts and calls</text>
+<path class="a" d="M509 328V460" marker-end="url(#m)"/>
+<rect class="ext" x="196" y="462" width="196" height="58" rx="6"/><text class="b" x="208" y="485">Outside dead-man check</text><text class="s" x="208" y="503">alerts if the agent goes quiet</text>
+<path class="ad" d="M294 426V460" marker-end="url(#m)"/><text class="al" x="302" y="447">heartbeat after each agent check</text>
+<path class="a" d="M392 491H416" marker-end="url(#m)"/>
+
+<text class="s" x="16" y="560">The model only chooses. Plain code decides whether the choice may run, and the layers below keep working if the AI is down or wrong.</text>
+<text class="al" x="16" y="582">Code: github.com/Silicon-Melter/pi-homelab-ai-ops</text>
+</g>
+</svg>

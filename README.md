@@ -15,14 +15,9 @@ flaw in the agent's design. The 16 model calls cost $0.40. Full write-up: **[REP
 
 ## The idea in one picture
 
-```
-Layer 3  AI ops agent (control Pi, every 2 min)   read status → Claude picks 1 of 5 fixes or none → code checks → act / text
-Layer 2  alerts without AI (control Pi)           Gatus → alert bridge → Telegram text at 2 min, phone call at 15 min
-Layer 1  camera watchdog (edge Pi, every 2 min)   restarts the relay, follows the camera when DHCP moves it
-Layer 0  restart policies (both Pis)              Docker / systemd
-         ──────────────────────────────────────────────────────────────
-         IP camera  →  relay (edge Pi)  →  off-site hub
-```
+![The harness: on the control Pi, layer 3 is the AI ops agent (read status, Claude picks one of five actions, code checks it, a fixed command runs) and layer 2 is alerting without AI (uptime monitor, alert bridge, pager: Telegram text at 2 min, phone call at 15 min). On the edge Pi, the relay passes the camera to the off-site hub, the layer 1 camera watchdog runs every 2 min, and a locked SSH shell accepts only status and a guarded relay restart. Layer 0, restart policies, runs on both Pis.](docs/img/harness.svg)
+
+Only the blue path uses AI. Everything else works without it.
 
 **The model decides, code acts.** Claude runs with no tools (`--tools ""` + a JSON schema). It returns one decision
 from a fixed menu. Root-owned code checks a precondition for every action, and the agent's Linux user has no sudo, no

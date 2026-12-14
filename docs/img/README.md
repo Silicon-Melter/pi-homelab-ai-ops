@@ -9,6 +9,7 @@ so the links in `README.md` keep working.
 | `control-pi.jpg` | The control Pi (A): microSD card, no USB stick | README (Hardware) |
 | `edge-pi.jpg` | The edge Pi (B) with its USB boot stick | README (Hardware) |
 | `camera.jpg` | The IP camera, photographed from the outside | README (Hardware) |
+| `harness.svg` | Diagram of the four layers on both Pis (drawn, not a photo) | README (The idea in one picture) |
 
 ## Privacy checklist (PDPA): check every image before you commit it
 
